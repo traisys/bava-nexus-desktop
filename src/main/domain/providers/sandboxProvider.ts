@@ -34,11 +34,7 @@ export class SandboxProvider implements ModelProvider {
     const lowerInstruction = input.instruction.toLowerCase();
     const wantsShell =
       input.agentId === 'coding' ||
-      lowerInstruction.includes('test') ||
-      lowerInstruction.includes('shell') ||
-      lowerInstruction.includes('playwright') ||
-      lowerInstruction.includes('audit') ||
-      lowerInstruction.includes('run');
+      /(?:^|\s)(test|shell|playwright|audit|run)(?:\s|$)/.test(lowerInstruction);
 
     if (input.stepIndex === 0) {
       return {

@@ -81,14 +81,14 @@ function updateSplashProgress(splash: BrowserWindow | null, percent: number, mes
     });
 }
 
-function createMainWindow(theme: ThemeId): BrowserWindow {
+function createMainWindow(theme: ThemeId, showImmediately = false): BrowserWindow {
   const meta = THEME_META[theme] ?? THEME_META['cyber-emerald'];
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 1080,
     minHeight: 700,
-    show: false,
+    show: showImmediately,
     title: 'BavaNexus — Modular Multi-Agent AI Platform',
     icon: resolveAssetPath('design', 'assets', 'app-icon.png'),
     backgroundColor: meta.bg,
@@ -141,7 +141,7 @@ async function bootstrap(): Promise<void> {
   registerIpcHandlers(preferencesRepo, agentManager);
   updateSplashProgress(splash, 68, 'Initializing Agent Core & Sandbox Guard...');
 
-  const mainWindow = createMainWindow(initialPrefs.theme);
+  const mainWindow = createMainWindow(initialPrefs.theme, skipSplash);
 
   agentManager.subscribeState((snapshot) => {
     if (!mainWindow.isDestroyed()) {
