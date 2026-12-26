@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+
+# Build & Electron packaging outputs
+dist/
+dist-electron/
+out/
+build/
+release/
+*.exe
+*.msi
+*.dmg
+*.AppImage
+*.zip
+
+# TypeScript & caches
+*.tsbuildinfo
+.vite/
+.cache/
+
+# Environment & secrets (never commit API keys)
+.env
+.env.*
+!.env.example
+
+# Local databases & runtime data
+*.db
+*.sqlite
+*.sqlite3
+*.log
+logs/
+
+# Testing & Playwright artifacts
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
