@@ -134,8 +134,38 @@ const TEMPLATES = [
 export function DashboardView(): ReactElement {
   const theme = useTheme();
   const { t } = useI18n();
-  const { setActiveView } = useAppState();
+  const { agents, setActiveView } = useAppState();
   const [filter, setFilter] = useState<TaskFilter>('all');
+
+  const liveFleetRows: FleetRow[] =
+    agents.length > 0
+      ? agents.map((agent) => ({
+          name: agent.name,
+          role: agent.role,
+          model: agent.model,
+          tokens: agent.tokensUsed.toLocaleString(),
+          stateKey:
+            agent.status === 'running'
+              ? 'status.running'
+              : agent.status === 'awaiting_approval'
+                ? 'status.awaitingApproval'
+                : agent.status === 'completed'
+                  ? 'status.completed'
+                  : agent.status === 'stopped'
+                    ? 'status.stopped'
+                    : agent.status === 'error'
+                      ? 'status.error'
+                      : 'status.idle',
+          tone:
+            agent.status === 'running' || agent.status === 'completed'
+              ? 'active'
+              : agent.status === 'awaiting_approval'
+                ? 'warning'
+                : 'idle'
+        }))
+      : FLEET_ROWS;
+
+  const totalTokens = agents.reduce((sum, a) => sum + a.tokensUsed, 0);
 
   const filteredTasks =
     filter === 'all' ? RECENT_TASKS : RECENT_TASKS.filter((task) => task.category === filter);
@@ -155,7 +185,7 @@ export function DashboardView(): ReactElement {
     },
     {
       label: t('dashboard.kpi.tokenThroughput'),
-      value: '1.46M',
+      value: totalTokens > 0 ? totalTokens.toLocaleString() : '42,840',
       meta: t('dashboard.kpi.tokenThroughputMeta'),
       icon: <ShowChartOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
     },
@@ -303,7 +333,7 @@ export function DashboardView(): ReactElement {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {FLEET_ROWS.map((row) => (
+                {liveFleetRows.map((row) => (
                   <TableRow
                     key={row.name}
                     hover

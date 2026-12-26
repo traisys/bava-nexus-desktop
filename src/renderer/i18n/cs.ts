@@ -26,6 +26,8 @@ export const cs: Record<TranslationKey, string> = {
   'status.completed': 'Dokončeno',
   'status.queued': 'Ve frontě',
   'status.awaitingApproval': 'Čeká na schválení',
+  'status.stopped': 'Zastaveno',
+  'status.error': 'Chyba',
 
   // Dashboard View
   'dashboard.title': 'Přehled misí',
@@ -65,6 +67,10 @@ export const cs: Record<TranslationKey, string> = {
   'workspace.deny': 'Zamítnout',
   'workspace.approvedNotice': 'Příkaz byl schválen operátorem.',
   'workspace.deniedNotice': 'Příkaz byl zamítnut operátorem.',
+  'workspace.stopAgent': 'Zastavit / Kill',
+  'workspace.runAudit': 'Spustit Sandbox audit',
+  'workspace.noMessages': 'Zadejte instrukci níže nebo klikněte na Spustit Sandbox audit.',
+  'workspace.noLogs': 'Zatím žádné živé logy. Spusťte agenta pro sledování telemetrie.',
 
   // Bottom Drawer
   'drawer.powershell': 'PowerShell',

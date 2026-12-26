@@ -24,6 +24,8 @@ export const en = {
   'status.completed': 'Completed',
   'status.queued': 'Queued',
   'status.awaitingApproval': 'Awaiting Approval',
+  'status.stopped': 'Stopped',
+  'status.error': 'Error',
 
   // Dashboard View
   'dashboard.title': 'Mission Dashboard',
@@ -63,6 +65,10 @@ export const en = {
   'workspace.deny': 'Deny',
   'workspace.approvedNotice': 'Command approved by operator.',
   'workspace.deniedNotice': 'Command denied by operator.',
+  'workspace.stopAgent': 'Stop / Kill',
+  'workspace.runAudit': 'Run Sandbox Audit',
+  'workspace.noMessages': 'Send an instruction below or click Run Sandbox Audit to start this agent.',
+  'workspace.noLogs': 'No live agent logs yet. Run an agent to stream redacted telemetry.',
 
   // Bottom Drawer
   'drawer.powershell': 'PowerShell',

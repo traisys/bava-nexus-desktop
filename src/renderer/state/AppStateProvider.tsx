@@ -9,6 +9,7 @@ import {
   type ReactNode
 } from 'react';
 import { CssBaseline, ThemeProvider } from '@mui/material';
+import type { AgentLogEntry, AgentSnapshot, ApprovalDecision } from '@shared/agentTypes';
 import {
   DEFAULT_PREFERENCES,
   type AppPreferences,
@@ -25,12 +26,22 @@ export interface AppStateContextValue {
   version: string;
   platform: PlatformInfo | null;
   ready: boolean;
+  agents: AgentSnapshot[];
+  agentLogs: AgentLogEntry[];
   updatePreferences: (patch: Partial<AppPreferences>) => void;
   setTheme: (theme: ThemeId) => void;
   cycleTheme: () => void;
   setLocale: (locale: LocaleId) => void;
   setActiveView: (view: ViewId) => void;
   setDrawerOpen: (open: boolean) => void;
+  sendInstruction: (agentId: string, instruction: string) => Promise<void>;
+  resolveApproval: (
+    agentId: string,
+    approvalId: string,
+    decision: ApprovalDecision
+  ) => Promise<void>;
+  stopAgent: (agentId: string) => Promise<void>;
+  clearAgentLogs: () => Promise<void>;
 }
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
@@ -39,6 +50,8 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
   const [preferences, setPreferences] = useState<AppPreferences>(DEFAULT_PREFERENCES);
   const [version, setVersion] = useState<string>('0.1.0');
   const [platform, setPlatform] = useState<PlatformInfo | null>(null);
+  const [agents, setAgents] = useState<AgentSnapshot[]>([]);
+  const [agentLogs, setAgentLogs] = useState<AgentLogEntry[]>([]);
   const [ready, setReady] = useState<boolean>(false);
 
   useEffect(() => {
@@ -52,20 +65,42 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     void Promise.all([
       api.preferences.get(),
       api.app.getVersion(),
-      api.app.getPlatformInfo()
+      api.app.getPlatformInfo(),
+      api.agents.list(),
+      api.agents.getLogs()
     ])
-      .then(([loadedPrefs, appVersion, platformInfo]) => {
+      .then(([loadedPrefs, appVersion, platformInfo, loadedAgents, loadedLogs]) => {
         if (!active) return;
         setPreferences(loadedPrefs);
         setVersion(appVersion);
         setPlatform(platformInfo);
+        setAgents(loadedAgents);
+        setAgentLogs(loadedLogs);
       })
       .finally(() => {
         if (active) setReady(true);
       });
 
+    const unsubState = api.agents.onStateChanged((snapshot) => {
+      if (!active) return;
+      setAgents((prev) => {
+        const idx = prev.findIndex((a) => a.id === snapshot.id);
+        if (idx === -1) return [...prev, snapshot];
+        const next = [...prev];
+        next[idx] = snapshot;
+        return next;
+      });
+    });
+
+    const unsubLog = api.agents.onLog((entry) => {
+      if (!active) return;
+      setAgentLogs((prev) => [...prev.slice(-299), entry]);
+    });
+
     return () => {
       active = false;
+      unsubState();
+      unsubLog();
     };
   }, []);
 
@@ -107,6 +142,38 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
     [updatePreferences]
   );
 
+  const sendInstruction = useCallback(async (agentId: string, instruction: string) => {
+    const api = window.bavaNexus;
+    if (!api) return;
+    const updated = await api.agents.sendInstruction(agentId, instruction);
+    setAgents((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+  }, []);
+
+  const resolveApproval = useCallback(
+    async (agentId: string, approvalId: string, decision: ApprovalDecision) => {
+      const api = window.bavaNexus;
+      if (!api) return;
+      const updated = await api.agents.resolveApproval(agentId, approvalId, decision);
+      setAgents((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+    },
+    []
+  );
+
+  const stopAgent = useCallback(async (agentId: string) => {
+    const api = window.bavaNexus;
+    if (!api) return;
+    const updated = await api.agents.stop(agentId);
+    setAgents((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+  }, []);
+
+  const clearAgentLogs = useCallback(async () => {
+    const api = window.bavaNexus;
+    setAgentLogs([]);
+    if (api) {
+      await api.agents.clearLogs();
+    }
+  }, []);
+
   const muiTheme = useMemo(() => createAppTheme(preferences.theme), [preferences.theme]);
 
   const contextValue = useMemo<AppStateContextValue>(
@@ -115,24 +182,36 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactEl
       version,
       platform,
       ready,
+      agents,
+      agentLogs,
       updatePreferences,
       setTheme,
       cycleTheme,
       setLocale,
       setActiveView,
-      setDrawerOpen
+      setDrawerOpen,
+      sendInstruction,
+      resolveApproval,
+      stopAgent,
+      clearAgentLogs
     }),
     [
       preferences,
       version,
       platform,
       ready,
+      agents,
+      agentLogs,
       updatePreferences,
       setTheme,
       cycleTheme,
       setLocale,
       setActiveView,
-      setDrawerOpen
+      setDrawerOpen,
+      sendInstruction,
+      resolveApproval,
+      stopAgent,
+      clearAgentLogs
     ]
   );
 

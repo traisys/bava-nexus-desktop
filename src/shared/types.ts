@@ -1,3 +1,10 @@
+import type {
+  AgentLogEntry,
+  AgentSnapshot,
+  ApprovalDecision,
+  WorkspaceFileEntry
+} from './agentTypes';
+
 export const THEME_IDS = ['cyber-emerald', 'deep-indigo', 'titanium-slate'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
@@ -39,6 +46,22 @@ export interface PlatformInfo {
   node: string;
 }
 
+export interface AgentsAPI {
+  list: () => Promise<AgentSnapshot[]>;
+  sendInstruction: (agentId: string, instruction: string) => Promise<AgentSnapshot>;
+  resolveApproval: (
+    agentId: string,
+    approvalId: string,
+    decision: ApprovalDecision
+  ) => Promise<AgentSnapshot>;
+  stop: (agentId: string) => Promise<AgentSnapshot>;
+  getLogs: () => Promise<AgentLogEntry[]>;
+  clearLogs: () => Promise<void>;
+  listFiles: (agentId: string) => Promise<WorkspaceFileEntry[]>;
+  onStateChanged: (listener: (snapshot: AgentSnapshot) => void) => () => void;
+  onLog: (listener: (entry: AgentLogEntry) => void) => () => void;
+}
+
 export interface BavaNexusAPI {
   preferences: {
     get: () => Promise<AppPreferences>;
@@ -48,6 +71,7 @@ export interface BavaNexusAPI {
     getVersion: () => Promise<string>;
     getPlatformInfo: () => Promise<PlatformInfo>;
   };
+  agents: AgentsAPI;
 }
 
 export function isThemeId(value: unknown): value is ThemeId {

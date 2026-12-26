@@ -1,12 +1,14 @@
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import CodeOutlinedIcon from '@mui/icons-material/CodeOutlined';
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
+import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
+import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 import {
   Box,
   Button,
@@ -20,70 +22,11 @@ import {
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import type { AgentStatus, WorkspaceFileEntry } from '@shared/agentTypes';
 import { BottomDrawer } from '../components/BottomDrawer';
 import { useI18n } from '../i18n/I18nProvider';
 import type { TranslationKey } from '../i18n/en';
 import { useAppState } from '../state/AppStateProvider';
-
-type AgentKey = 'coding' | 'workspace' | 'knowledge' | 'research';
-
-interface AgentCardItem {
-  id: AgentKey;
-  name: string;
-  model: string;
-  statusKey: TranslationKey;
-  detail: string;
-  tone: 'active' | 'idle' | 'warning' | 'info';
-  icon: ReactElement;
-}
-
-const AGENTS: AgentCardItem[] = [
-  {
-    id: 'coding',
-    name: 'Coding Agent',
-    model: 'claude-3.7-sonnet',
-    statusKey: 'status.active',
-    detail: 'editing agent_core.ts',
-    tone: 'active',
-    icon: <CodeOutlinedIcon sx={{ fontSize: 16 }} />
-  },
-  {
-    id: 'workspace',
-    name: 'Workspace Agent',
-    model: 'gemini-2.5-flash',
-    statusKey: 'status.idle',
-    detail: 'watching 18 files',
-    tone: 'idle',
-    icon: <FolderOpenOutlinedIcon sx={{ fontSize: 16 }} />
-  },
-  {
-    id: 'knowledge',
-    name: 'Knowledge Agent',
-    model: 'gemini-2.5-pro',
-    statusKey: 'status.indexing',
-    detail: '142 chunks synced',
-    tone: 'warning',
-    icon: <MenuBookOutlinedIcon sx={{ fontSize: 16 }} />
-  },
-  {
-    id: 'research',
-    name: 'Research Agent',
-    model: 'gpt-4.1',
-    statusKey: 'status.ready',
-    detail: '3 briefs cached',
-    tone: 'info',
-    icon: <SearchOutlinedIcon sx={{ fontSize: 16 }} />
-  }
-];
-
-const PROJECT_FILES = [
-  { path: 'src/agent_core.ts', indent: 1 },
-  { path: 'src/orchestrator.ts', indent: 1 },
-  { path: 'src/utils.ts', indent: 1 },
-  { path: 'agents/coding_agent.ts', indent: 1 },
-  { path: 'tools/shell_exec.ts', indent: 1 },
-  { path: 'tests/agent_core.spec.ts', indent: 1 }
-];
 
 const SAMPLE_CODE = [
   "import { SandboxGuard, ToolPolicy } from '../tools/shell_exec';",
@@ -101,13 +44,8 @@ const SAMPLE_CODE = [
   '  private readonly policy: ToolPolicy;',
   '  private readonly memory: VectorMemory;',
   '',
-  '  constructor(policy: ToolPolicy, memory: VectorMemory) {',
-  '    this.policy = policy;',
-  '    this.memory = memory;',
-  '  }',
-  '',
   '  async dispatch(task: AgentTask): Promise<string> {',
-  '    SandboxGuard.assertWithinRoot(task.workspace);',
+  '    SandboxGuard.resolveSafePath(task.workspace, ".");',
   '    if (this.policy.requiresApproval(task.toolName)) {',
   "      return 'awaiting_approval';",
   '    }',
@@ -116,62 +54,97 @@ const SAMPLE_CODE = [
   '}'
 ];
 
-interface ChatMessage {
-  sender: string;
-  time: string;
-  text: string;
+function getAgentIcon(agentId: string): ReactElement {
+  switch (agentId) {
+    case 'coding':
+      return <CodeOutlinedIcon sx={{ fontSize: 16 }} />;
+    case 'workspace':
+      return <FolderOpenOutlinedIcon sx={{ fontSize: 16 }} />;
+    case 'knowledge':
+      return <MenuBookOutlinedIcon sx={{ fontSize: 16 }} />;
+    default:
+      return <SearchOutlinedIcon sx={{ fontSize: 16 }} />;
+  }
 }
 
-const INITIAL_MESSAGES: ChatMessage[] = [
-  {
-    sender: 'Operator',
-    time: '10:41:12',
-    text: 'Audit SandboxGuard inside agent_core.ts and verify that shell commands trigger an approval receipt before running Playwright tests.'
-  },
-  {
-    sender: 'Coding Agent',
-    time: '10:41:18',
-    text: 'I inspected src/agent_core.ts and tools/shell_exec.ts. The sandbox gate properly intercepts run_shell invocations and returns an awaiting_approval receipt before touching the child process.'
+function statusToKey(status: AgentStatus): TranslationKey {
+  switch (status) {
+    case 'running':
+      return 'status.running';
+    case 'awaiting_approval':
+      return 'status.awaitingApproval';
+    case 'completed':
+      return 'status.completed';
+    case 'stopped':
+      return 'status.stopped';
+    case 'error':
+      return 'status.error';
+    default:
+      return 'status.idle';
   }
-];
+}
 
 export function AgentWorkspaceView(): ReactElement {
   const theme = useTheme();
   const { t } = useI18n();
-  const { preferences, setDrawerOpen, updatePreferences } = useAppState();
-  const [selectedAgent, setSelectedAgent] = useState<AgentKey>('coding');
-  const [selectedFile, setSelectedFile] = useState<string>('src/agent_core.ts');
-  const [approvalState, setApprovalState] = useState<'pending' | 'approved' | 'denied'>('pending');
-  const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
+  const {
+    preferences,
+    agents,
+    setDrawerOpen,
+    updatePreferences,
+    sendInstruction,
+    resolveApproval,
+    stopAgent
+  } = useAppState();
+
+  const [selectedAgentId, setSelectedAgentId] = useState<string>('coding');
+  const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceFileEntry[]>([]);
+  const [selectedFile, setSelectedFile] = useState<string>('src/main/domain/agent-core/agentCore.ts');
   const [draft, setDraft] = useState<string>('');
 
-  const activeAgent = AGENTS.find((a) => a.id === selectedAgent) ?? AGENTS[0];
+  const activeAgent = agents.find((a) => a.id === selectedAgentId) ?? agents[0];
 
-  const getToneColor = (tone: AgentCardItem['tone']): string => {
-    if (tone === 'active') return theme.palette.status.active;
-    if (tone === 'warning') return theme.palette.status.warning;
-    if (tone === 'info') return theme.palette.status.info;
+  useEffect(() => {
+    const api = window.bavaNexus;
+    if (!api || !activeAgent) return;
+    let mounted = true;
+    void api.agents.listFiles(activeAgent.id).then((entries) => {
+      if (!mounted) return;
+      const filesOnly = entries.filter((e) => e.type === 'file').slice(0, 18);
+      setWorkspaceFiles(filesOnly);
+      if (filesOnly.length > 0 && !filesOnly.some((f) => f.relativePath === selectedFile)) {
+        setSelectedFile(filesOnly[0].relativePath);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [activeAgent?.id]);
+
+  const getStatusColor = (status: AgentStatus): string => {
+    if (status === 'running' || status === 'completed') return theme.palette.status.active;
+    if (status === 'awaiting_approval') return theme.palette.status.warning;
+    if (status === 'error' || status === 'stopped') return theme.palette.status.error;
     return theme.palette.status.idle;
   };
 
   const handleSend = (): void => {
     const trimmed = draft.trim();
-    if (!trimmed) return;
-    const now = new Date().toTimeString().slice(0, 8);
-    setMessages((prev) => [
-      ...prev,
-      { sender: 'Operator', time: now, text: trimmed },
-      {
-        sender: activeAgent.name,
-        time: now,
-        text: `[Sandbox Mode] Queued instruction for ${activeAgent.name} on ${selectedFile}.`
-      }
-    ]);
+    if (!trimmed || !activeAgent) return;
     setDraft('');
+    void sendInstruction(activeAgent.id, trimmed);
   };
 
+  const handleQuickAudit = (): void => {
+    if (!activeAgent) return;
+    void sendInstruction(activeAgent.id, 'Run Sandbox security audit and Playwright verification');
+  };
+
+  const isBusy =
+    activeAgent?.status === 'running' || activeAgent?.status === 'awaiting_approval';
+
   const renderCanvasBody = (): ReactElement => {
-    if (selectedAgent === 'coding') {
+    if (!activeAgent || activeAgent.id === 'coding') {
       return (
         <Box
           sx={{
@@ -217,11 +190,11 @@ export function AgentWorkspaceView(): ReactElement {
 
     return (
       <Box sx={{ flex: 1, p: 2.5, overflow: 'auto', bgcolor: 'background.default' }}>
-        <Typography variant="subtitle1" sx={{ mb: 1 }}>
+        <Typography variant="subtitle1" sx={{ mb: 0.75 }}>
           {activeAgent.name} — Dynamic Content Canvas
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          {activeAgent.detail} · {activeAgent.model}
+          {activeAgent.role} · {activeAgent.model}
         </Typography>
         <Paper
           sx={{
@@ -230,15 +203,11 @@ export function AgentWorkspaceView(): ReactElement {
             border: 1,
             borderColor: 'border.subtle',
             fontFamily: theme.custom.fontMono,
-            fontSize: '0.78rem'
+            fontSize: '0.78rem',
+            whiteSpace: 'pre-wrap'
           }}
         >
-          {selectedAgent === 'workspace' &&
-            'Workspace Root: C:\\BavaNexus\\project_alpha (Sandboxed)\nTracked files: 18 | Guarded write operations: enabled'}
-          {selectedAgent === 'knowledge' &&
-            'Collection: Architecture Docs (142 chunks)\nLast indexed: BavaNexus_Architecture_v2.pdf · Cosine threshold: 0.78'}
-          {selectedAgent === 'research' &&
-            '# Research Brief: Multi-Agent IPC Isolation\n- Renderer isolated via contextBridge\n- Zero plaintext API keys in SQLite\n- 3 verified citations attached'}
+          {`Workspace Root: ${activeAgent.workspaceRoot}\nStatus: ${activeAgent.status}\nSteps Completed: ${activeAgent.stepsCompleted}\nTokens Used: ${activeAgent.tokensUsed.toLocaleString()}`}
         </Paper>
       </Box>
     );
@@ -256,7 +225,7 @@ export function AgentWorkspaceView(): ReactElement {
       }}
     >
       <PanelGroup direction="horizontal" style={{ height: '100%' }}>
-        <Panel defaultSize={64} minSize={40}>
+        <Panel defaultSize={60} minSize={38}>
           <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
             <Box
               sx={{
@@ -270,7 +239,7 @@ export function AgentWorkspaceView(): ReactElement {
                 bgcolor: alpha(theme.palette.surface.elevated, 0.55)
               }}
             >
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
                 <Chip
                   size="small"
                   icon={<DescriptionOutlinedIcon sx={{ fontSize: 14 }} />}
@@ -283,22 +252,27 @@ export function AgentWorkspaceView(): ReactElement {
                 />
                 <Typography
                   variant="caption"
+                  noWrap
                   sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
                 >
-                  bavanexus-workspace / {selectedFile}
+                  {selectedFile}
                 </Typography>
               </Stack>
 
-              <Stack direction="row" spacing={1} alignItems="center">
-                <Chip
-                  size="small"
-                  label={`${activeAgent.name} · ${t(activeAgent.statusKey)}`}
-                  sx={{
-                    bgcolor: alpha(theme.palette.primary.main, 0.14),
-                    color: 'primary.light',
-                    fontSize: '0.72rem'
-                  }}
-                />
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+                {activeAgent && (
+                  <Chip
+                    size="small"
+                    data-testid="agent-status-badge"
+                    label={`${activeAgent.name} · ${t(statusToKey(activeAgent.status))}`}
+                    sx={{
+                      bgcolor: alpha(getStatusColor(activeAgent.status), 0.14),
+                      color: getStatusColor(activeAgent.status),
+                      fontSize: '0.72rem',
+                      fontWeight: 600
+                    }}
+                  />
+                )}
                 <Button
                   size="small"
                   variant="outlined"
@@ -323,12 +297,12 @@ export function AgentWorkspaceView(): ReactElement {
           }}
         />
 
-        <Panel defaultSize={36} minSize={25}>
+        <Panel defaultSize={40} minSize={28}>
           <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
             <Box
               sx={{
                 px: 1.5,
-                py: 1,
+                py: 0.75,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -338,24 +312,64 @@ export function AgentWorkspaceView(): ReactElement {
               }}
             >
               <Typography variant="subtitle2">{t('workspace.dialogueTitle')}</Typography>
-              <Typography
-                variant="caption"
-                sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
-              >
-                {activeAgent.model}
-              </Typography>
+              <Stack direction="row" spacing={1} alignItems="center">
+                {isBusy && activeAgent && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="error"
+                    data-testid="stop-agent-btn"
+                    startIcon={<StopCircleOutlinedIcon sx={{ fontSize: 14 }} />}
+                    onClick={() => void stopAgent(activeAgent.id)}
+                    sx={{ py: 0.2, px: 1, fontSize: '0.72rem' }}
+                  >
+                    {t('workspace.stopAgent')}
+                  </Button>
+                )}
+                {!isBusy && activeAgent && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    data-testid="run-sandbox-audit-btn"
+                    startIcon={<PlayArrowRoundedIcon sx={{ fontSize: 15 }} />}
+                    onClick={handleQuickAudit}
+                    sx={{ py: 0.2, px: 1, fontSize: '0.72rem' }}
+                  >
+                    {t('workspace.runAudit')}
+                  </Button>
+                )}
+              </Stack>
             </Box>
 
             <Stack spacing={1.25} sx={{ flex: 1, overflow: 'auto', p: 1.5 }}>
-              {messages.map((msg, idx) => (
+              {(!activeAgent || activeAgent.messages.length === 0) && (
                 <Box
-                  key={idx}
+                  sx={{
+                    p: 2,
+                    borderRadius: `${theme.custom.radii.md}px`,
+                    bgcolor: 'surface.elevated',
+                    border: 1,
+                    borderColor: 'border.subtle'
+                  }}
+                >
+                  <Typography variant="body2" color="text.secondary">
+                    {t('workspace.noMessages')}
+                  </Typography>
+                </Box>
+              )}
+
+              {activeAgent?.messages.map((msg) => (
+                <Box
+                  key={msg.id}
                   sx={{
                     p: 1.25,
                     borderRadius: `${theme.custom.radii.md}px`,
                     bgcolor: 'surface.elevated',
                     border: 1,
-                    borderColor: 'border.subtle'
+                    borderColor:
+                      msg.toolCall?.status === 'denied'
+                        ? alpha(theme.palette.status.error, 0.45)
+                        : 'border.subtle'
                   }}
                 >
                   <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5 }}>
@@ -363,63 +377,95 @@ export function AgentWorkspaceView(): ReactElement {
                       variant="caption"
                       fontWeight={700}
                       sx={{
-                        color: msg.sender === 'Operator' ? 'text.secondary' : 'primary.light'
+                        color: msg.sender === 'operator' ? 'text.secondary' : 'primary.light'
                       }}
                     >
-                      {msg.sender}
+                      {msg.senderName}
                     </Typography>
                     <Typography
                       variant="caption"
                       sx={{ fontFamily: theme.custom.fontMono, color: 'text.disabled' }}
                     >
-                      {msg.time}
+                      {msg.timestamp}
                     </Typography>
                   </Stack>
-                  <Typography variant="body2" color="text.primary" sx={{ lineHeight: 1.5 }}>
+
+                  {msg.toolCall && (
+                    <Chip
+                      size="small"
+                      label={`${msg.toolCall.toolName} · ${msg.toolCall.riskTier} · ${msg.toolCall.status}`}
+                      sx={{
+                        mb: 0.75,
+                        height: 20,
+                        fontFamily: theme.custom.fontMono,
+                        fontSize: '0.68rem',
+                        bgcolor: 'background.default'
+                      }}
+                    />
+                  )}
+
+                  <Typography
+                    variant="body2"
+                    color="text.primary"
+                    sx={{
+                      lineHeight: 1.5,
+                      whiteSpace: 'pre-wrap',
+                      fontFamily:
+                        msg.sender === 'system' ? theme.custom.fontMono : theme.typography.fontFamily,
+                      fontSize: msg.sender === 'system' ? '0.75rem' : undefined
+                    }}
+                  >
                     {msg.text}
                   </Typography>
                 </Box>
               ))}
 
-              <Box
-                data-testid="security-approval-card"
-                sx={{
-                  p: 1.5,
-                  borderRadius: `${theme.custom.radii.md}px`,
-                  bgcolor: alpha(theme.palette.status.warning, 0.08),
-                  border: 1,
-                  borderColor: alpha(theme.palette.status.warning, 0.4)
-                }}
-              >
-                <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.5 }}>
-                  <ShieldOutlinedIcon sx={{ fontSize: 16, color: 'status.warning' }} />
-                  <Typography variant="caption" fontWeight={700} sx={{ color: 'status.warning' }}>
-                    {t('workspace.approvalTitle')}
-                  </Typography>
-                </Stack>
-                <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-                  {t('workspace.approvalDesc')}
-                </Typography>
+              {activeAgent?.pendingApproval && (
                 <Box
+                  data-testid="security-approval-card"
                   sx={{
-                    px: 1,
-                    py: 0.75,
-                    mb: 1.25,
-                    borderRadius: `${theme.custom.radii.sm}px`,
-                    bgcolor: 'background.default',
-                    fontFamily: theme.custom.fontMono,
-                    fontSize: '0.74rem'
+                    p: 1.5,
+                    borderRadius: `${theme.custom.radii.md}px`,
+                    bgcolor: alpha(theme.palette.status.warning, 0.08),
+                    border: 1,
+                    borderColor: alpha(theme.palette.status.warning, 0.45)
                   }}
                 >
-                  npx playwright test --reporter=list
-                </Box>
+                  <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.5 }}>
+                    <ShieldOutlinedIcon sx={{ fontSize: 16, color: 'status.warning' }} />
+                    <Typography variant="caption" fontWeight={700} sx={{ color: 'status.warning' }}>
+                      {t('workspace.approvalTitle')}
+                    </Typography>
+                  </Stack>
+                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                    {t('workspace.approvalDesc')}
+                  </Typography>
+                  <Box
+                    sx={{
+                      px: 1,
+                      py: 0.75,
+                      mb: 1.25,
+                      borderRadius: `${theme.custom.radii.sm}px`,
+                      bgcolor: 'background.default',
+                      fontFamily: theme.custom.fontMono,
+                      fontSize: '0.74rem'
+                    }}
+                  >
+                    {activeAgent.pendingApproval.commandPreview}
+                  </Box>
 
-                {approvalState === 'pending' ? (
                   <Stack direction="row" spacing={1}>
                     <Button
                       size="small"
                       variant="contained"
-                      onClick={() => setApprovalState('approved')}
+                      data-testid="approve-btn"
+                      onClick={() =>
+                        void resolveApproval(
+                          activeAgent.id,
+                          activeAgent.pendingApproval!.id,
+                          'approve'
+                        )
+                      }
                     >
                       {t('workspace.approve')}
                     </Button>
@@ -427,25 +473,20 @@ export function AgentWorkspaceView(): ReactElement {
                       size="small"
                       variant="outlined"
                       color="error"
-                      onClick={() => setApprovalState('denied')}
+                      data-testid="deny-btn"
+                      onClick={() =>
+                        void resolveApproval(
+                          activeAgent.id,
+                          activeAgent.pendingApproval!.id,
+                          'deny'
+                        )
+                      }
                     >
                       {t('workspace.deny')}
                     </Button>
                   </Stack>
-                ) : (
-                  <Typography
-                    variant="caption"
-                    fontWeight={600}
-                    sx={{
-                      color: approvalState === 'approved' ? 'status.active' : 'status.error'
-                    }}
-                  >
-                    {approvalState === 'approved'
-                      ? t('workspace.approvedNotice')
-                      : t('workspace.deniedNotice')}
-                  </Typography>
-                )}
-              </Box>
+                </Box>
+              )}
             </Stack>
 
             <Box
@@ -460,6 +501,7 @@ export function AgentWorkspaceView(): ReactElement {
             >
               <InputBase
                 fullWidth
+                inputProps={{ 'data-testid': 'agent-input' }}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
@@ -476,7 +518,12 @@ export function AgentWorkspaceView(): ReactElement {
                   fontSize: '0.82rem'
                 }}
               />
-              <IconButton size="small" color="primary" onClick={handleSend}>
+              <IconButton
+                size="small"
+                color="primary"
+                data-testid="agent-send-btn"
+                onClick={handleSend}
+              >
                 <SendRoundedIcon fontSize="small" />
               </IconButton>
             </Box>
@@ -512,22 +559,28 @@ export function AgentWorkspaceView(): ReactElement {
               variant="caption"
               sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
             >
-              4/4
+              {agents.length}/{agents.length}
             </Typography>
           </Stack>
 
           <Box>
-            <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ mb: 0.75, display: 'block' }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              fontWeight={600}
+              sx={{ mb: 0.75, display: 'block' }}
+            >
               {t('workspace.activeAgents')}
             </Typography>
             <Stack spacing={0.75}>
-              {AGENTS.map((agent) => {
-                const selected = selectedAgent === agent.id;
-                const dotColor = getToneColor(agent.tone);
+              {agents.map((agent) => {
+                const selected = activeAgent?.id === agent.id;
+                const dotColor = getStatusColor(agent.status);
                 return (
                   <ButtonBase
                     key={agent.id}
-                    onClick={() => setSelectedAgent(agent.id)}
+                    data-testid={`agent-card-${agent.id}`}
+                    onClick={() => setSelectedAgentId(agent.id)}
                     sx={{
                       width: '100%',
                       p: 1,
@@ -544,7 +597,7 @@ export function AgentWorkspaceView(): ReactElement {
                     }}
                   >
                     <Box sx={{ color: selected ? 'primary.light' : 'text.secondary', display: 'flex' }}>
-                      {agent.icon}
+                      {getAgentIcon(agent.id)}
                     </Box>
                     <Box sx={{ minWidth: 0, flex: 1 }}>
                       <Typography variant="body2" fontWeight={600} noWrap>
@@ -561,7 +614,7 @@ export function AgentWorkspaceView(): ReactElement {
                           }}
                         />
                         <Typography variant="caption" color="text.secondary" noWrap>
-                          {t(agent.statusKey)} · {agent.detail}
+                          {t(statusToKey(agent.status))} · {agent.tokensUsed.toLocaleString()} tok
                         </Typography>
                       </Stack>
                     </Box>
@@ -576,12 +629,12 @@ export function AgentWorkspaceView(): ReactElement {
               {t('workspace.projectFiles')}
             </Typography>
             <Stack spacing={0.25} sx={{ overflow: 'auto', flex: 1 }}>
-              {PROJECT_FILES.map((file) => {
-                const active = selectedFile === file.path;
+              {workspaceFiles.map((file) => {
+                const active = selectedFile === file.relativePath;
                 return (
                   <ButtonBase
-                    key={file.path}
-                    onClick={() => setSelectedFile(file.path)}
+                    key={file.relativePath}
+                    onClick={() => setSelectedFile(file.relativePath)}
                     sx={{
                       width: '100%',
                       px: 1,
@@ -601,7 +654,7 @@ export function AgentWorkspaceView(): ReactElement {
                       noWrap
                       sx={{ fontFamily: theme.custom.fontMono, color: 'inherit' }}
                     >
-                      {file.path}
+                      {file.relativePath}
                     </Typography>
                   </ButtonBase>
                 );
@@ -651,7 +704,10 @@ export function AgentWorkspaceView(): ReactElement {
               defaultSize={preferences.drawerSize}
               onResize={(size) => updatePreferences({ drawerSize: size })}
             >
-              <BottomDrawer onCollapse={() => setDrawerOpen(false)} />
+              <BottomDrawer
+                activeAgentId={activeAgent?.id}
+                onCollapse={() => setDrawerOpen(false)}
+              />
             </Panel>
           </PanelGroup>
         ) : (

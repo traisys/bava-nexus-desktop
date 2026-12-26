@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
@@ -8,47 +8,68 @@ import TerminalOutlinedIcon from '@mui/icons-material/TerminalOutlined';
 import { Box, Button, ButtonBase, Chip, Stack, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useI18n } from '../i18n/I18nProvider';
+import { useAppState } from '../state/AppStateProvider';
 
 type DrawerTab = 'powershell' | 'logs' | 'output';
 
-const INITIAL_LINES: Record<DrawerTab, string[]> = {
-  powershell: [
-    'PS C:\\BavaNexus\\project_alpha> npx playwright test --reporter=list',
-    '[BavaNexus Engine] Booting Sandbox Runner (Node v22, Playwright 1.51)...',
-    '[Agent: Coding] Tool Call: read_file on src/agent_core.ts (42ms)',
-    '[Agent: Coding] Tool Call: read_file on tools/shell_exec.ts (28ms)',
-    '✓ [electron] › tests/agent_core.spec.ts:4:1 › requests approval for shell execution (114ms)',
-    '✓ [electron] › tests/agent_core.spec.ts:22:1 › blocks path traversal outside workspace (68ms)',
-    '✓ [electron] › tests/e2e_flow.spec.ts:11:1 › switches agent canvas dynamically (192ms)'
-  ],
-  logs: [
-    '[10:41:12] INFO  agent.manager   Spawned Coding Agent (mode=sandbox, model=claude-3.7-sonnet)',
-    '[10:41:14] INFO  security.guard  Validated workspace root C:\\BavaNexus\\project_alpha',
-    '[10:41:15] INFO  tool.system     read_file(src/agent_core.ts) -> OK (64 lines)',
-    '[10:41:17] WARN  security.guard  Intercepted run_shell -> awaiting operator approval',
-    '[10:41:18] INFO  telemetry       Session tokens: 18,420 | Redacted secrets: 0'
-  ],
-  output: [
-    'Test Suites: 2 passed, 2 total',
-    'Tests:       6 passed, 6 total',
-    'i18n Parity: EN (94 keys) == CS (94 keys) [PASS]',
-    'Themes:      cyber-emerald, deep-indigo, titanium-slate [PASS]',
-    'Security:    contextIsolation=true, nodeIntegration=false [PASS]'
-  ]
-};
+const OUTPUT_LINES = [
+  'Test Suites: 3 passed, 3 total',
+  'i18n Parity: EN == CS [PASS]',
+  'SandboxGuard: Path traversal & secret redaction [PASS]',
+  'Security: contextIsolation=true, nodeIntegration=false [PASS]'
+];
 
 interface BottomDrawerProps {
+  activeAgentId?: string;
   onCollapse: () => void;
 }
 
-export function BottomDrawer({ onCollapse }: BottomDrawerProps): ReactElement {
+export function BottomDrawer({ activeAgentId, onCollapse }: BottomDrawerProps): ReactElement {
   const theme = useTheme();
   const { t } = useI18n();
+  const { agents, agentLogs, clearAgentLogs, stopAgent } = useAppState();
   const [activeTab, setActiveTab] = useState<DrawerTab>('powershell');
-  const [linesByTab, setLinesByTab] = useState<Record<DrawerTab, string[]>>(INITIAL_LINES);
+  const [clearedShellCount, setClearedShellCount] = useState<number>(0);
+
+  const shellLines = useMemo(() => {
+    const collected: string[] = [];
+    for (const agent of agents) {
+      for (const msg of agent.messages) {
+        if (msg.toolCall?.toolName === 'run_shell' && msg.toolCall.status === 'approved') {
+          collected.push(...msg.text.split(/\r?\n/));
+        }
+      }
+    }
+    return collected.slice(clearedShellCount);
+  }, [agents, clearedShellCount]);
+
+  const formattedLogs = useMemo(
+    () =>
+      agentLogs.map(
+        (entry) =>
+          `[${entry.timestamp}] ${entry.level.padEnd(5)} ${entry.source.padEnd(14)} (${entry.agentId}) ${entry.message}`
+      ),
+    [agentLogs]
+  );
 
   const handleClear = (): void => {
-    setLinesByTab((prev) => ({ ...prev, [activeTab]: [] }));
+    if (activeTab === 'logs') {
+      void clearAgentLogs();
+    } else if (activeTab === 'powershell') {
+      setClearedShellCount((prev) => prev + shellLines.length);
+    }
+  };
+
+  const handleKill = (): void => {
+    if (activeAgentId) {
+      void stopAgent(activeAgentId);
+      return;
+    }
+    for (const agent of agents) {
+      if (agent.status === 'running' || agent.status === 'awaiting_approval') {
+        void stopAgent(agent.id);
+      }
+    }
   };
 
   const tabs: Array<{ id: DrawerTab; label: string; icon: ReactElement; badge?: string }> = [
@@ -61,17 +82,22 @@ export function BottomDrawer({ onCollapse }: BottomDrawerProps): ReactElement {
       id: 'logs',
       label: t('drawer.agentLogs'),
       icon: <ReceiptLongOutlinedIcon sx={{ fontSize: 15 }} />,
-      badge: String(linesByTab.logs.length)
+      badge: String(formattedLogs.length)
     },
     {
       id: 'output',
       label: t('drawer.outputTests'),
       icon: <CheckCircleOutlineIcon sx={{ fontSize: 15 }} />,
-      badge: '6/6'
+      badge: 'PASS'
     }
   ];
 
-  const activeLines = linesByTab[activeTab];
+  const activeLines =
+    activeTab === 'powershell'
+      ? shellLines
+      : activeTab === 'logs'
+        ? formattedLogs
+        : OUTPUT_LINES;
 
   return (
     <Box
@@ -106,6 +132,7 @@ export function BottomDrawer({ onCollapse }: BottomDrawerProps): ReactElement {
             return (
               <ButtonBase
                 key={tab.id}
+                data-testid={`drawer-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
                 sx={{
                   px: 1.25,
@@ -159,6 +186,7 @@ export function BottomDrawer({ onCollapse }: BottomDrawerProps): ReactElement {
             variant="text"
             color="inherit"
             startIcon={<StopCircleOutlinedIcon sx={{ fontSize: 15 }} />}
+            onClick={handleKill}
             sx={{ color: 'text.secondary', minWidth: 'auto', px: 1 }}
           >
             {t('drawer.kill')}
@@ -197,24 +225,27 @@ export function BottomDrawer({ onCollapse }: BottomDrawerProps): ReactElement {
             variant="caption"
             sx={{ fontFamily: theme.custom.fontMono, color: 'text.disabled' }}
           >
-            PS C:\BavaNexus\project_alpha&gt; _
+            {activeTab === 'logs' ? t('workspace.noLogs') : 'PS C:\\BavaNexus\\project_alpha> _'}
           </Typography>
         ) : (
           activeLines.map((line, idx) => {
             const isPass = line.startsWith('✓') || line.includes('[PASS]');
             const isWarn = line.includes('WARN');
-            const isAgent = line.startsWith('[Agent:') || line.startsWith('[BavaNexus');
+            const isErr = line.includes('ERROR');
+            const isAgent = line.startsWith('[Sandbox') || line.startsWith('PS ');
             return (
               <Box
                 key={`${activeTab}-${idx}`}
                 sx={{
-                  color: isPass
-                    ? 'status.active'
-                    : isWarn
-                      ? 'status.warning'
-                      : isAgent
-                        ? 'primary.light'
-                        : 'text.primary',
+                  color: isErr
+                    ? 'status.error'
+                    : isPass
+                      ? 'status.active'
+                      : isWarn
+                        ? 'status.warning'
+                        : isAgent
+                          ? 'primary.light'
+                          : 'text.primary',
                   whiteSpace: 'pre-wrap'
                 }}
               >

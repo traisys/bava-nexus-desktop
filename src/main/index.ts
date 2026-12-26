@@ -2,6 +2,8 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 import { app, BrowserWindow } from 'electron';
 import type { ThemeId } from '@shared/types';
+import { IPC_CHANNELS } from '@shared/ipc';
+import { AgentManager } from './domain/agent-manager/agentManager';
 import { registerIpcHandlers } from './ipc/registerIpc';
 import { BavaDatabase } from './storage/database';
 import { PreferencesRepository } from './storage/preferencesRepo';
@@ -132,10 +134,26 @@ async function bootstrap(): Promise<void> {
   const splash = skipSplash ? null : createSplashWindow(initialPrefs.theme);
   updateSplashProgress(splash, 35, 'Initializing local SQLite storage...');
 
-  registerIpcHandlers(preferencesRepo);
-  updateSplashProgress(splash, 68, 'Loading theme engine & EN/CS dictionaries...');
+  const agentManager = new AgentManager({
+    workspaceRoot: app.getAppPath()
+  });
+
+  registerIpcHandlers(preferencesRepo, agentManager);
+  updateSplashProgress(splash, 68, 'Initializing Agent Core & Sandbox Guard...');
 
   const mainWindow = createMainWindow(initialPrefs.theme);
+
+  agentManager.subscribeState((snapshot) => {
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(IPC_CHANNELS.AGENTS_STATE_EVENT, snapshot);
+    }
+  });
+
+  agentManager.subscribeLog((entry) => {
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(IPC_CHANNELS.AGENTS_LOG_EVENT, entry);
+    }
+  });
 
   mainWindow.once('ready-to-show', () => {
     void (async () => {
