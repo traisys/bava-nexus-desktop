@@ -26,7 +26,7 @@ The layout is designed to stay consistent across all specialized agents while ad
 ---
 
 ## 2. Theme System & Color Palettes
-BavaNexus supports **three curated dark themes**, managed via a centralized MUI theme provider (`createTheme`) and switchable in **Settings → Appearance & Theme Presets** (or via `Alt + T`):
+BavaNexus supports **three curated dark themes**, driven directly by [`tokens/design-tokens.json`](./tokens/design-tokens.json) via a centralized MUI `createTheme()` provider. Theme selection lives in **Settings → Appearance & Theme Presets** (and cycles via `Alt + T`), keeping the Top Header Bar clean and focused on workspace and language (`EN / CS`, `Alt + L`) controls.
 
 ### 2.1. Cyber Emerald & Deep Obsidian *(Default)*
 - **App Background:** `#0B0F12`
@@ -92,9 +92,12 @@ Approved high-resolution visual references located in `design/mockups/`:
 
 ---
 
-## 6. Frontend Implementation Notes
+## 6. Frontend Implementation Notes & Design-to-Code Contract
+- **Design Tokens Source of Truth:** [`tokens/design-tokens.json`](./tokens/design-tokens.json) (no hardcoded hex values inside React components).
+- **Technical Specification:** [`docs/specs/PHASE_2_APP_SHELL.md`](../docs/specs/PHASE_2_APP_SHELL.md).
 - **Core Stack:** Electron + React + TypeScript + Material UI (MUI) + Vite.
 - **Resizable Layout:** `react-resizable-panels` for flexible sidebars, split canvas, and collapsible bottom drawer.
-- **Code Editor:** Monaco Editor (or CodeMirror 6) integrated inside the Coding Agent canvas.
-- **Embedded Terminal:** `xterm.js` + `node-pty` for interactive PowerShell (Windows) / shell sessions.
+- **Keyboard Shortcuts:** `1`–`6` (Activity Bar views), `Alt + T` (cycle themes), `Alt + L` (toggle `EN` / `CS`).
+- **Code Editor (Phase 5):** Monaco Editor (or CodeMirror 6) integrated inside the Coding Agent canvas.
+- **Embedded Terminal (Phase 5):** `xterm.js` + `node-pty` for interactive PowerShell (Windows) / shell sessions.
 - **Localization:** Full bilingual UI (**English `en`** and **Czech `cs`**) switchable at runtime.
