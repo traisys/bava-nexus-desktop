@@ -1,0 +1,142 @@
+import type { ReactElement } from 'react';
+import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
+import { Box, ButtonBase, Chip, Stack, Typography } from '@mui/material';
+import { alpha, useTheme } from '@mui/material/styles';
+import { useI18n } from '../i18n/I18nProvider';
+import { BrandLogo } from './BrandLogo';
+
+export function TopBar(): ReactElement {
+  const theme = useTheme();
+  const { locale, setLocale, t } = useI18n();
+
+  return (
+    <Box
+      component="header"
+      data-testid="top-bar"
+      sx={{
+        height: theme.custom.layout.topBarHeight,
+        px: 1.5,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        bgcolor: 'background.paper',
+        border: 1,
+        borderColor: 'border.subtle',
+        borderRadius: `${theme.custom.radii.panel}px`,
+        flexShrink: 0
+      }}
+    >
+      <Stack direction="row" spacing={1.5} alignItems="center">
+        <Stack direction="row" spacing={1} alignItems="center">
+          <BrandLogo size={26} />
+          <Typography variant="subtitle1" fontWeight={700} color="text.primary">
+            {t('app.name')}
+          </Typography>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: { xs: 'none', md: 'inline' } }}
+          >
+            — {t('app.subtitle')}
+          </Typography>
+        </Stack>
+
+        <Box
+          sx={{
+            height: 18,
+            width: '1px',
+            bgcolor: 'border.subtle',
+            display: { xs: 'none', sm: 'block' }
+          }}
+        />
+
+        <Box
+          sx={{
+            px: 1.25,
+            py: 0.5,
+            borderRadius: `${theme.custom.radii.md}px`,
+            bgcolor: 'surface.elevated',
+            border: 1,
+            borderColor: 'border.subtle',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.75
+          }}
+        >
+          <FolderOpenOutlinedIcon sx={{ fontSize: 15, color: 'primary.main' }} />
+          <Typography
+            variant="caption"
+            sx={{ fontFamily: theme.custom.fontMono, color: 'text.primary' }}
+          >
+            project_alpha
+          </Typography>
+          <KeyboardArrowDownIcon sx={{ fontSize: 15, color: 'text.secondary' }} />
+        </Box>
+      </Stack>
+
+      <Stack direction="row" spacing={1.25} alignItems="center">
+        <Chip
+          size="small"
+          label={t('app.agentsActive')}
+          icon={
+            <Box
+              sx={{
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                bgcolor: 'status.active',
+                ml: 1
+              }}
+            />
+          }
+          sx={{
+            bgcolor: alpha(theme.palette.primary.main, 0.12),
+            color: 'primary.light',
+            border: 1,
+            borderColor: alpha(theme.palette.primary.main, 0.35),
+            '& .MuiChip-label': { fontSize: '0.75rem', fontWeight: 600 }
+          }}
+        />
+
+        <Box
+          role="group"
+          aria-label={t('settings.language')}
+          data-testid="locale-toggle"
+          sx={{
+            display: 'flex',
+            p: 0.25,
+            borderRadius: `${theme.custom.radii.md}px`,
+            bgcolor: 'surface.elevated',
+            border: 1,
+            borderColor: 'border.subtle'
+          }}
+        >
+          {(['en', 'cs'] as const).map((code) => {
+            const active = locale === code;
+            return (
+              <ButtonBase
+                key={code}
+                data-testid={`locale-btn-${code}`}
+                onClick={() => setLocale(code)}
+                sx={{
+                  px: 1,
+                  py: 0.35,
+                  borderRadius: `${theme.custom.radii.sm}px`,
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.03em',
+                  color: active ? 'primary.contrastText' : 'text.secondary',
+                  bgcolor: active ? 'primary.main' : 'transparent',
+                  transition: 'all 140ms ease'
+                }}
+              >
+                {code.toUpperCase()}
+              </ButtonBase>
+            );
+          })}
+        </Box>
+      </Stack>
+    </Box>
+  );
+}

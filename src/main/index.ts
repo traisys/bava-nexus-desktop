@@ -1,16 +1,86 @@
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { app, BrowserWindow } from 'electron';
+import type { ThemeId } from '@shared/types';
 import { registerIpcHandlers } from './ipc/registerIpc';
 import { BavaDatabase } from './storage/database';
 import { PreferencesRepository } from './storage/preferencesRepo';
 
+const THEME_META: Record<ThemeId, { bg: string; accent: string; splashFile: string }> = {
+  'cyber-emerald': {
+    bg: '#0B0F12',
+    accent: '#00FFB2',
+    splashFile: 'splash-cyber-emerald.png'
+  },
+  'deep-indigo': {
+    bg: '#090B12',
+    accent: '#6366F1',
+    splashFile: 'splash-deep-indigo.png'
+  },
+  'titanium-slate': {
+    bg: '#0D1117',
+    accent: '#00D4FF',
+    splashFile: 'splash-titanium-slate.png'
+  }
+};
+
 let database: BavaDatabase | null = null;
 
-function resolveAppIconPath(): string {
-  return path.join(app.getAppPath(), 'design', 'assets', 'app-icon.png');
+function resolveAssetPath(...segments: string[]): string {
+  return path.join(app.getAppPath(), ...segments);
 }
 
-function createMainWindow(): BrowserWindow {
+function createSplashWindow(theme: ThemeId): BrowserWindow {
+  const meta = THEME_META[theme] ?? THEME_META['cyber-emerald'];
+  const splashImgUrl = pathToFileURL(resolveAssetPath('design', 'assets', meta.splashFile)).href;
+  const splashHtmlPath = resolveAssetPath('splash', 'splash.html');
+
+  const splash = new BrowserWindow({
+    width: 760,
+    height: 440,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    center: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    show: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  splash.once('ready-to-show', () => {
+    splash.show();
+  });
+
+  void splash.loadFile(splashHtmlPath, {
+    query: {
+      bg: splashImgUrl,
+      accent: meta.accent,
+      version: app.getVersion()
+    }
+  });
+
+  return splash;
+}
+
+function updateSplashProgress(splash: BrowserWindow | null, percent: number, message: string): void {
+  if (!splash || splash.isDestroyed()) {
+    return;
+  }
+  const safeMsg = JSON.stringify(message);
+  void splash.webContents
+    .executeJavaScript(`window.__updateSplash && window.__updateSplash(${percent}, ${safeMsg});`)
+    .catch(() => {
+      // Splash window may already be closing
+    });
+}
+
+function createMainWindow(theme: ThemeId): BrowserWindow {
+  const meta = THEME_META[theme] ?? THEME_META['cyber-emerald'];
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -18,18 +88,14 @@ function createMainWindow(): BrowserWindow {
     minHeight: 700,
     show: false,
     title: 'BavaNexus — Modular Multi-Agent AI Platform',
-    icon: resolveAppIconPath(),
-    backgroundColor: '#0B0F12',
+    icon: resolveAssetPath('design', 'assets', 'app-icon.png'),
+    backgroundColor: meta.bg,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
     }
-  });
-
-  win.once('ready-to-show', () => {
-    win.show();
   });
 
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -41,17 +107,51 @@ function createMainWindow(): BrowserWindow {
   return win;
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function bootstrap(): Promise<void> {
+  const skipSplash = process.env.BAVANEXUS_SKIP_SPLASH === '1';
+  const startedAt = Date.now();
+
   const dbPath = path.join(app.getPath('userData'), 'bavanexus.db');
   database = await BavaDatabase.open(dbPath);
   const preferencesRepo = new PreferencesRepository(database);
+  const initialPrefs = preferencesRepo.get();
+
+  const splash = skipSplash ? null : createSplashWindow(initialPrefs.theme);
+  updateSplashProgress(splash, 35, 'Initializing local SQLite storage...');
 
   registerIpcHandlers(preferencesRepo);
-  createMainWindow();
+  updateSplashProgress(splash, 68, 'Loading theme engine & EN/CS dictionaries...');
+
+  const mainWindow = createMainWindow(initialPrefs.theme);
+
+  mainWindow.once('ready-to-show', () => {
+    void (async () => {
+      updateSplashProgress(splash, 100, 'Preparing workspace shell...');
+      if (splash) {
+        const elapsed = Date.now() - startedAt;
+        const minSplashMs = 1200;
+        if (elapsed < minSplashMs) {
+          await delay(minSplashMs - elapsed);
+        }
+        if (!splash.isDestroyed()) {
+          splash.close();
+        }
+      }
+      if (!mainWindow.isDestroyed()) {
+        mainWindow.show();
+      }
+    })();
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow();
+      const currentPrefs = preferencesRepo.get();
+      const win = createMainWindow(currentPrefs.theme);
+      win.once('ready-to-show', () => win.show());
     }
   });
 }

@@ -1,77 +1,90 @@
 import type { ReactElement } from 'react';
-import { Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
-import { BrandLogo } from './components/BrandLogo';
+import { Box, Paper, Typography } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import type { ViewId } from '@shared/types';
+import { AppShell } from './components/AppShell';
+import { BottomDrawer } from './components/BottomDrawer';
 import { useI18n } from './i18n/I18nProvider';
+import type { TranslationKey } from './i18n/en';
 import { useAppState } from './state/AppStateProvider';
-import { THEME_PRESETS } from './theme/createAppTheme';
+
+const VIEW_TITLE_KEYS: Record<ViewId, TranslationKey> = {
+  dashboard: 'nav.dashboard',
+  workspace: 'nav.workspace',
+  orchestrator: 'nav.orchestrator',
+  knowledge: 'nav.knowledge',
+  providers: 'nav.providers',
+  settings: 'nav.settings'
+};
 
 export function App(): ReactElement {
-  const { preferences, version, setTheme } = useAppState();
-  const { locale, toggleLocale, t } = useI18n();
+  const theme = useTheme();
+  const { preferences, setDrawerOpen, updatePreferences } = useAppState();
+  const { t } = useI18n();
 
-  return (
-    <Box
+  const renderPlaceholderView = (): ReactElement => (
+    <Paper
       sx={{
-        height: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        flex: 1,
         p: 3,
-        bgcolor: 'background.default'
+        bgcolor: 'background.paper',
+        border: 1,
+        borderColor: 'border.subtle',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1
       }}
     >
-      <Paper
-        sx={{
-          p: 4,
-          maxWidth: 640,
-          width: '100%',
-          bgcolor: 'background.paper',
-          border: 1,
-          borderColor: 'border.subtle'
-        }}
-      >
-        <Stack spacing={3}>
-          <Stack direction="row" alignItems="center" justifyContent="space-between">
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <BrandLogo size={34} />
-              <Box>
-                <Typography variant="h5">{t('app.name')}</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {t('app.subtitle')}
-                </Typography>
-              </Box>
-            </Stack>
+      <Typography variant="h5">{t(VIEW_TITLE_KEYS[preferences.activeView])}</Typography>
+      <Typography variant="body2" color="text.secondary">
+        {t('app.subtitle')}
+      </Typography>
+    </Paper>
+  );
 
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Chip label={`v${version}`} size="small" color="primary" variant="outlined" />
-              <Button size="small" variant="outlined" onClick={toggleLocale}>
-                {locale.toUpperCase()}
-              </Button>
-            </Stack>
-          </Stack>
+  return (
+    <AppShell>
+      {preferences.drawerOpen ? (
+        <PanelGroup direction="vertical" style={{ height: '100%' }}>
+          <Panel minSize={35} defaultSize={100 - preferences.drawerSize}>
+            <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+              {renderPlaceholderView()}
+            </Box>
+          </Panel>
 
-          <Box>
-            <Typography variant="subtitle2" sx={{ mb: 1.25 }}>
-              {t('settings.appearance')}
-            </Typography>
-            <Stack direction="row" spacing={1.5}>
-              {THEME_PRESETS.map((preset) => {
-                const selected = preferences.theme === preset.id;
-                return (
-                  <Button
-                    key={preset.id}
-                    variant={selected ? 'contained' : 'outlined'}
-                    size="small"
-                    onClick={() => setTheme(preset.id)}
-                  >
-                    {preset.label}
-                  </Button>
-                );
-              })}
-            </Stack>
-          </Box>
-        </Stack>
-      </Paper>
-    </Box>
+          <PanelResizeHandle
+            style={{
+              height: theme.custom.layout.panelGap,
+              cursor: 'row-resize',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            <Box
+              sx={{
+                width: 44,
+                height: 3,
+                borderRadius: 9999,
+                bgcolor: 'border.strong',
+                opacity: 0.65
+              }}
+            />
+          </PanelResizeHandle>
+
+          <Panel
+            minSize={18}
+            maxSize={55}
+            defaultSize={preferences.drawerSize}
+            onResize={(size) => updatePreferences({ drawerSize: size })}
+          >
+            <BottomDrawer onCollapse={() => setDrawerOpen(false)} />
+          </Panel>
+        </PanelGroup>
+      ) : (
+        renderPlaceholderView()
+      )}
+    </AppShell>
   );
 }
