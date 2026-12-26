@@ -1,0 +1,395 @@
+import crypto from 'crypto';
+import type {
+  AgentLogEntry,
+  AgentMessage,
+  AgentSnapshot,
+  AgentStatus,
+  ApprovalDecision,
+  PendingApproval
+} from '@shared/agentTypes';
+import type { ModelProvider, ToolStepObservation } from '../providers/types';
+import {
+  DEFAULT_TOOL_POLICY,
+  redactSecrets,
+  requiresToolApproval,
+  SandboxViolationError,
+  type ToolPolicyConfig
+} from '../security/sandboxGuard';
+import { ToolSystem } from '../tools/toolSystem';
+
+export interface AgentCoreConfig {
+  id: string;
+  name: string;
+  role: string;
+  model: string;
+  workspaceRoot: string;
+  maxSteps?: number;
+  initialTokens?: number;
+  initialMessages?: AgentMessage[];
+}
+
+export interface AgentCoreHooks {
+  onStateChange: (snapshot: AgentSnapshot) => void;
+  onLog: (entry: AgentLogEntry) => void;
+}
+
+function nowTime(): string {
+  return new Date().toTimeString().slice(0, 8);
+}
+
+export class AgentCore {
+  private readonly maxSteps: number;
+  private status: AgentStatus = 'idle';
+  private tokensUsed: number;
+  private stepsCompleted = 0;
+  private messages: AgentMessage[];
+  private pendingApproval: PendingApproval | null = null;
+  private approvalResolver: ((decision: ApprovalDecision) => void) | null = null;
+  private abortController: AbortController | null = null;
+  private activeRunPromise: Promise<void> | null = null;
+
+  constructor(
+    private readonly config: AgentCoreConfig,
+    private readonly provider: ModelProvider,
+    private readonly toolSystem: ToolSystem,
+    private readonly hooks: AgentCoreHooks,
+    private readonly policy: ToolPolicyConfig = DEFAULT_TOOL_POLICY
+  ) {
+    this.maxSteps = config.maxSteps ?? 8;
+    this.tokensUsed = config.initialTokens ?? 0;
+    this.messages = config.initialMessages ? [...config.initialMessages] : [];
+  }
+
+  get id(): string {
+    return this.config.id;
+  }
+
+  getSnapshot(): AgentSnapshot {
+    return {
+      id: this.config.id,
+      name: this.config.name,
+      role: this.config.role,
+      model: this.config.model,
+      workspaceRoot: this.config.workspaceRoot,
+      status: this.status,
+      tokensUsed: this.tokensUsed,
+      stepsCompleted: this.stepsCompleted,
+      messages: [...this.messages],
+      pendingApproval: this.pendingApproval ? { ...this.pendingApproval } : null
+    };
+  }
+
+  startRun(instruction: string): AgentSnapshot {
+    const trimmed = instruction.trim();
+    if (!trimmed) {
+      return this.getSnapshot();
+    }
+
+    if (this.status === 'running' || this.status === 'awaiting_approval') {
+      this.stop();
+    }
+
+    const abortController = new AbortController();
+    this.abortController = abortController;
+
+    this.pushMessage({
+      id: crypto.randomUUID(),
+      sender: 'operator',
+      senderName: 'Operator',
+      timestamp: nowTime(),
+      text: trimmed
+    });
+
+    this.status = 'running';
+    this.pendingApproval = null;
+    this.emitLog('INFO', 'agent.core', `Started task: "${trimmed}"`);
+    this.emitState();
+
+    this.activeRunPromise = this.executeLoop(trimmed, abortController.signal).finally(() => {
+      if (this.abortController === abortController) {
+        this.abortController = null;
+      }
+      this.activeRunPromise = null;
+    });
+
+    return this.getSnapshot();
+  }
+
+  async waitForCompletion(): Promise<AgentSnapshot> {
+    if (this.activeRunPromise) {
+      await this.activeRunPromise;
+    }
+    return this.getSnapshot();
+  }
+
+  resolveApproval(approvalId: string, decision: ApprovalDecision): AgentSnapshot {
+    if (!this.pendingApproval || this.pendingApproval.id !== approvalId || !this.approvalResolver) {
+      return this.getSnapshot();
+    }
+
+    const resolve = this.approvalResolver;
+    this.approvalResolver = null;
+    this.pendingApproval = null;
+    this.status = 'running';
+    this.emitLog(
+      decision === 'approve' ? 'INFO' : 'WARN',
+      'security.guard',
+      `Operator ${decision === 'approve' ? 'approved' : 'denied'} approval ${approvalId.slice(0, 8)}`
+    );
+    this.emitState();
+    resolve(decision);
+    return this.getSnapshot();
+  }
+
+  stop(): AgentSnapshot {
+    if (this.abortController) {
+      this.abortController.abort();
+      this.abortController = null;
+    }
+    if (this.approvalResolver) {
+      const resolve = this.approvalResolver;
+      this.approvalResolver = null;
+      resolve('deny');
+    }
+    this.pendingApproval = null;
+    if (this.status === 'running' || this.status === 'awaiting_approval') {
+      this.status = 'stopped';
+      this.pushMessage({
+        id: crypto.randomUUID(),
+        sender: 'system',
+        senderName: 'System',
+        timestamp: nowTime(),
+        text: 'Execution stopped by operator.'
+      });
+      this.emitLog('WARN', 'agent.core', 'Execution aborted via Stop / Kill');
+      this.emitState();
+    }
+    return this.getSnapshot();
+  }
+
+  private async executeLoop(instruction: string, signal: AbortSignal): Promise<void> {
+    const observations: ToolStepObservation[] = [];
+
+    try {
+      for (let step = 0; step < this.maxSteps; step += 1) {
+        if (signal.aborted) {
+          return;
+        }
+
+        const plan = await this.provider.planNextStep(
+          {
+            agentId: this.config.id,
+            agentName: this.config.name,
+            role: this.config.role,
+            instruction,
+            stepIndex: step,
+            observations
+          },
+          signal
+        );
+
+        if (signal.aborted) {
+          return;
+        }
+
+        this.tokensUsed += plan.tokensUsed;
+        this.stepsCompleted += 1;
+
+        if (!plan.toolCall) {
+          this.pushMessage({
+            id: crypto.randomUUID(),
+            sender: 'agent',
+            senderName: this.config.name,
+            timestamp: nowTime(),
+            text: plan.assistantText
+          });
+          if (plan.done) {
+            this.status = 'completed';
+            this.emitLog('INFO', 'agent.core', `Completed run (${this.tokensUsed} total tokens)`);
+            this.emitState();
+            return;
+          }
+          this.emitState();
+          continue;
+        }
+
+        const { toolName, args } = plan.toolCall;
+        const toolDef = this.toolSystem.get(toolName);
+        if (!toolDef) {
+          observations.push({
+            toolName,
+            status: 'blocked',
+            summary: `Unknown tool "${toolName}"`,
+            output: ''
+          });
+          this.emitLog('ERROR', 'tool.system', `Rejected unknown tool "${toolName}"`);
+          continue;
+        }
+
+        const needsApproval = requiresToolApproval(toolDef.riskTier, this.policy);
+        let decision: ApprovalDecision = 'approve';
+
+        if (needsApproval) {
+          const approval: PendingApproval = {
+            id: crypto.randomUUID(),
+            agentId: this.config.id,
+            toolName,
+            riskTier: toolDef.riskTier,
+            commandPreview: toolDef.formatPreview(args),
+            args,
+            createdAt: nowTime()
+          };
+
+          this.pendingApproval = approval;
+          this.status = 'awaiting_approval';
+          this.pushMessage({
+            id: crypto.randomUUID(),
+            sender: 'agent',
+            senderName: this.config.name,
+            timestamp: nowTime(),
+            text: plan.assistantText,
+            toolCall: {
+              toolName,
+              riskTier: toolDef.riskTier,
+              status: 'awaiting_approval',
+              summary: approval.commandPreview
+            }
+          });
+          this.emitLog(
+            'WARN',
+            'security.guard',
+            `Paused for approval: ${toolName} (${approval.commandPreview})`
+          );
+          this.emitState();
+
+          decision = await this.waitForApproval(signal);
+          if (signal.aborted) {
+            return;
+          }
+        } else {
+          this.pushMessage({
+            id: crypto.randomUUID(),
+            sender: 'agent',
+            senderName: this.config.name,
+            timestamp: nowTime(),
+            text: plan.assistantText
+          });
+        }
+
+        if (decision === 'deny') {
+          observations.push({
+            toolName,
+            status: 'denied',
+            summary: `Denied by operator: ${toolDef.formatPreview(args)}`,
+            output: ''
+          });
+          this.pushMessage({
+            id: crypto.randomUUID(),
+            sender: 'system',
+            senderName: 'Security Guard',
+            timestamp: nowTime(),
+            text: `Denied tool "${toolName}" (${toolDef.formatPreview(args)}).`,
+            toolCall: {
+              toolName,
+              riskTier: toolDef.riskTier,
+              status: 'denied',
+              summary: toolDef.formatPreview(args)
+            }
+          });
+          this.emitState();
+          continue;
+        }
+
+        try {
+          const result = await this.toolSystem.execute(
+            toolName,
+            { agentId: this.config.id, sandboxMode: this.provider.isSandbox },
+            args
+          );
+          observations.push({
+            toolName,
+            status: needsApproval ? 'approved' : 'executed',
+            summary: result.summary,
+            output: result.output
+          });
+          this.pushMessage({
+            id: crypto.randomUUID(),
+            sender: 'system',
+            senderName: `Tool: ${toolName}`,
+            timestamp: nowTime(),
+            text: result.output || result.summary,
+            toolCall: {
+              toolName,
+              riskTier: toolDef.riskTier,
+              status: needsApproval ? 'approved' : 'executed',
+              summary: result.summary
+            }
+          });
+          this.emitLog('INFO', 'tool.system', `${toolName} -> ${result.summary}`);
+          this.emitState();
+        } catch (err) {
+          const isViolation = err instanceof SandboxViolationError;
+          const msg = err instanceof Error ? err.message : String(err);
+          observations.push({
+            toolName,
+            status: 'blocked',
+            summary: msg,
+            output: ''
+          });
+          this.emitLog(
+            'ERROR',
+            isViolation ? 'security.guard' : 'tool.system',
+            `${toolName} failed: ${msg}`
+          );
+          this.emitState();
+        }
+      }
+
+      if (!signal.aborted) {
+        this.status = 'completed';
+        this.emitLog('WARN', 'agent.core', `Reached maxSteps (${this.maxSteps}) budget`);
+        this.emitState();
+      }
+    } catch (err) {
+      if (signal.aborted) {
+        return;
+      }
+      const msg = err instanceof Error ? err.message : String(err);
+      this.status = 'error';
+      this.emitLog('ERROR', 'agent.core', `Execution error: ${msg}`);
+      this.emitState();
+    }
+  }
+
+  private waitForApproval(signal: AbortSignal): Promise<ApprovalDecision> {
+    return new Promise((resolve) => {
+      if (signal.aborted) {
+        resolve('deny');
+        return;
+      }
+      this.approvalResolver = resolve;
+    });
+  }
+
+  private pushMessage(message: AgentMessage): void {
+    this.messages.push(message);
+    if (this.messages.length > 100) {
+      this.messages.shift();
+    }
+  }
+
+  private emitState(): void {
+    this.hooks.onStateChange(this.getSnapshot());
+  }
+
+  private emitLog(level: AgentLogEntry['level'], source: string, message: string): void {
+    this.hooks.onLog({
+      id: crypto.randomUUID(),
+      timestamp: nowTime(),
+      level,
+      source,
+      agentId: this.config.id,
+      message: redactSecrets(message)
+    });
+  }
+}

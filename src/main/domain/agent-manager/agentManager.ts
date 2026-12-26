@@ -1,0 +1,172 @@
+import type {
+  AgentLogEntry,
+  AgentSnapshot,
+  ApprovalDecision,
+  WorkspaceFileEntry
+} from '@shared/agentTypes';
+import { AgentCore } from '../agent-core/agentCore';
+import { SandboxProvider } from '../providers/sandboxProvider';
+import type { ModelProvider } from '../providers/types';
+import { DEFAULT_TOOL_POLICY, type ToolPolicyConfig } from '../security/sandboxGuard';
+import { ToolSystem } from '../tools/toolSystem';
+import { WorkspaceManager } from '../workspace/workspaceManager';
+
+type StateListener = (snapshot: AgentSnapshot) => void;
+type LogListener = (entry: AgentLogEntry) => void;
+
+export interface AgentManagerOptions {
+  workspaceRoot: string;
+  provider?: ModelProvider;
+  policy?: ToolPolicyConfig;
+}
+
+export class AgentManager {
+  private readonly workspaceManager: WorkspaceManager;
+  private readonly toolSystem: ToolSystem;
+  private readonly agents = new Map<string, AgentCore>();
+  private readonly logs: AgentLogEntry[] = [];
+  private readonly stateListeners = new Set<StateListener>();
+  private readonly logListeners = new Set<LogListener>();
+
+  constructor(options: AgentManagerOptions) {
+    this.workspaceManager = new WorkspaceManager(options.workspaceRoot);
+    this.toolSystem = new ToolSystem(this.workspaceManager);
+
+    const provider = options.provider ?? new SandboxProvider();
+    const policy = options.policy ?? DEFAULT_TOOL_POLICY;
+
+    this.seedDefaultAgents(provider, policy);
+  }
+
+  private seedDefaultAgents(provider: ModelProvider, policy: ToolPolicyConfig): void {
+    const hooks = {
+      onStateChange: (snapshot: AgentSnapshot): void => {
+        for (const listener of this.stateListeners) {
+          listener(snapshot);
+        }
+      },
+      onLog: (entry: AgentLogEntry): void => {
+        this.logs.push(entry);
+        if (this.logs.length > 300) {
+          this.logs.shift();
+        }
+        for (const listener of this.logListeners) {
+          listener(entry);
+        }
+      }
+    };
+
+    const seeds = [
+      {
+        id: 'coding',
+        name: 'Coding Agent',
+        role: 'TypeScript & Tool Runtime',
+        model: 'sandbox / claude-3.7-sonnet',
+        initialTokens: 18420
+      },
+      {
+        id: 'workspace',
+        name: 'Workspace Agent',
+        role: 'Filesystem & Sandbox Guard',
+        model: 'sandbox / gemini-2.5-flash',
+        initialTokens: 5120
+      },
+      {
+        id: 'knowledge',
+        name: 'Knowledge Agent',
+        role: 'RAG Indexer & Citations',
+        model: 'sandbox / gemini-2.5-pro',
+        initialTokens: 12090
+      },
+      {
+        id: 'research',
+        name: 'Research Agent',
+        role: 'Spec Synthesis & Briefs',
+        model: 'sandbox / gpt-4.1',
+        initialTokens: 7210
+      }
+    ];
+
+    for (const seed of seeds) {
+      const core = new AgentCore(
+        {
+          ...seed,
+          workspaceRoot: this.workspaceManager.getWorkspaceRoot(seed.id)
+        },
+        provider,
+        this.toolSystem,
+        hooks,
+        policy
+      );
+      this.agents.set(seed.id, core);
+    }
+  }
+
+  listSnapshots(): AgentSnapshot[] {
+    return Array.from(this.agents.values()).map((core) => core.getSnapshot());
+  }
+
+  getSnapshot(agentId: string): AgentSnapshot {
+    const core = this.requireAgent(agentId);
+    return core.getSnapshot();
+  }
+
+  sendInstruction(agentId: string, instruction: string): AgentSnapshot {
+    const core = this.requireAgent(agentId);
+    return core.startRun(instruction);
+  }
+
+  resolveApproval(
+    agentId: string,
+    approvalId: string,
+    decision: ApprovalDecision
+  ): AgentSnapshot {
+    const core = this.requireAgent(agentId);
+    return core.resolveApproval(approvalId, decision);
+  }
+
+  stopAgent(agentId: string): AgentSnapshot {
+    const core = this.requireAgent(agentId);
+    return core.stop();
+  }
+
+  async waitForAgent(agentId: string): Promise<AgentSnapshot> {
+    const core = this.requireAgent(agentId);
+    return core.waitForCompletion();
+  }
+
+  listWorkspaceFiles(agentId: string): WorkspaceFileEntry[] {
+    this.requireAgent(agentId);
+    return this.workspaceManager.listFiles(agentId, '.', 40);
+  }
+
+  getLogs(): AgentLogEntry[] {
+    return [...this.logs];
+  }
+
+  clearLogs(): void {
+    this.logs.length = 0;
+  }
+
+  subscribeState(listener: StateListener): () => void {
+    this.stateListeners.add(listener);
+    return () => {
+      this.stateListeners.delete(listener);
+    };
+  }
+
+  subscribeLog(listener: LogListener): () => void {
+    this.logListeners.add(listener);
+    return () => {
+      this.logListeners.delete(listener);
+    };
+  }
+
+  private requireAgent(agentId: string): AgentCore {
+    const core = this.agents.get(agentId);
+    if (!core) {
+      throw new Error(`Unknown agent id: "${agentId}"`);
+    }
+    return core;
+  }
+}
