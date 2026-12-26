@@ -1,0 +1,156 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "name": "BavaNexus Desktop Design Tokens",
+    "version": "1.0.0",
+    "defaultTheme": "cyber-emerald",
+    "sourceSpec": "design/design.md"
+  },
+  "typography": {
+    "fontFamily": {
+      "ui": "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      "mono": "'JetBrains Mono', 'Cascadia Code', Consolas, monospace"
+    },
+    "fontSize": {
+      "xs": "0.75rem",
+      "sm": "0.8125rem",
+      "base": "0.875rem",
+      "md": "1rem",
+      "lg": "1.125rem",
+      "xl": "1.375rem",
+      "kpi": "1.75rem"
+    },
+    "fontWeight": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    }
+  },
+  "layout": {
+    "activityBarWidth": 52,
+    "sidebarMinWidth": 240,
+    "sidebarMaxWidth": 360,
+    "sidebarDefaultWidth": 280,
+    "topBarHeight": 48,
+    "statusBarHeight": 28,
+    "drawerMinHeight": 180,
+    "drawerMaxHeight": 420,
+    "drawerDefaultHeight": 240,
+    "panelGap": 8
+  },
+  "radii": {
+    "sm": 6,
+    "md": 8,
+    "panel": 12,
+    "pill": 9999
+  },
+  "semantic": {
+    "active": "#00FFB2",
+    "success": "#00C896",
+    "warning": "#F59E0B",
+    "error": "#EF4444",
+    "idle": "#64748B",
+    "info": "#38BDF8"
+  },
+  "themes": {
+    "cyber-emerald": {
+      "label": "Cyber Emerald",
+      "subtitle": "Deep Obsidian & Mint",
+      "mode": "dark",
+      "splashAsset": "design/assets/splash-cyber-emerald.png",
+      "palette": {
+        "background": {
+          "default": "#0B0F12",
+          "paper": "#11181D",
+          "elevated": "#16222A"
+        },
+        "border": {
+          "subtle": "#1E2D36",
+          "strong": "#2A3F4B"
+        },
+        "primary": {
+          "main": "#00C896",
+          "light": "#00FFB2",
+          "dark": "#009973",
+          "contrastText": "#061410"
+        },
+        "secondary": {
+          "main": "#00FFB2",
+          "contrastText": "#061410"
+        },
+        "text": {
+          "primary": "#E2E8F0",
+          "secondary": "#94A3B8",
+          "disabled": "#475569"
+        }
+      }
+    },
+    "deep-indigo": {
+      "label": "Deep Indigo",
+      "subtitle": "Midnight & Amethyst",
+      "mode": "dark",
+      "splashAsset": "design/assets/splash-deep-indigo.png",
+      "palette": {
+        "background": {
+          "default": "#090B12",
+          "paper": "#101424",
+          "elevated": "#1A1F38"
+        },
+        "border": {
+          "subtle": "#232A48",
+          "strong": "#323C66"
+        },
+        "primary": {
+          "main": "#6366F1",
+          "light": "#818CF8",
+          "dark": "#4F46E5",
+          "contrastText": "#F8FAFC"
+        },
+        "secondary": {
+          "main": "#A855F7",
+          "light": "#C084FC",
+          "accent": "#00F5FF",
+          "contrastText": "#F8FAFC"
+        },
+        "text": {
+          "primary": "#E2E8F0",
+          "secondary": "#94A3B8",
+          "disabled": "#475569"
+        }
+      }
+    },
+    "titanium-slate": {
+      "label": "Titanium Slate",
+      "subtitle": "Graphite & Arctic Cyan",
+      "mode": "dark",
+      "splashAsset": "design/assets/splash-titanium-slate.png",
+      "palette": {
+        "background": {
+          "default": "#0D1117",
+          "paper": "#161B22",
+          "elevated": "#21262D"
+        },
+        "border": {
+          "subtle": "#2B333E",
+          "strong": "#3B4554"
+        },
+        "primary": {
+          "main": "#00D4FF",
+          "light": "#38BDF8",
+          "dark": "#0284C7",
+          "contrastText": "#04131A"
+        },
+        "secondary": {
+          "main": "#38BDF8",
+          "contrastText": "#04131A"
+        },
+        "text": {
+          "primary": "#F0F6FC",
+          "secondary": "#8B949E",
+          "disabled": "#484F58"
+        }
+      }
+    }
+  }
+}
