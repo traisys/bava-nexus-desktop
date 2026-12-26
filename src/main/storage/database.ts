@@ -1,0 +1,86 @@
+import fs from 'fs';
+import path from 'path';
+import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
+
+let sqlModulePromise: Promise<SqlJsStatic> | null = null;
+
+function getSqlModule(): Promise<SqlJsStatic> {
+  if (!sqlModulePromise) {
+    const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
+    sqlModulePromise = initSqlJs({
+      locateFile: () => wasmPath
+    });
+  }
+  return sqlModulePromise;
+}
+
+export class BavaDatabase {
+  private db: Database;
+  private readonly filePath: string | null;
+
+  private constructor(db: Database, filePath: string | null) {
+    this.db = db;
+    this.filePath = filePath;
+  }
+
+  static async open(filePath: string | null): Promise<BavaDatabase> {
+    const SQL = await getSqlModule();
+    let db: Database;
+
+    if (filePath && fs.existsSync(filePath)) {
+      const fileBuffer = fs.readFileSync(filePath);
+      db = new SQL.Database(fileBuffer);
+    } else {
+      db = new SQL.Database();
+    }
+
+    const instance = new BavaDatabase(db, filePath);
+    instance.migrate();
+    return instance;
+  }
+
+  private migrate(): void {
+    this.db.run(`
+      CREATE TABLE IF NOT EXISTS preferences (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+    `);
+    this.persist();
+  }
+
+  getAllRows(sql: string): Array<Record<string, unknown>> {
+    const stmt = this.db.prepare(sql);
+    const rows: Array<Record<string, unknown>> = [];
+    try {
+      while (stmt.step()) {
+        rows.push(stmt.getAsObject() as Record<string, unknown>);
+      }
+    } finally {
+      stmt.free();
+    }
+    return rows;
+  }
+
+  run(sql: string, params: Array<string | number | null> = []): void {
+    this.db.run(sql, params);
+    this.persist();
+  }
+
+  persist(): void {
+    if (!this.filePath) {
+      return;
+    }
+    const dir = path.dirname(this.filePath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const data = this.db.export();
+    fs.writeFileSync(this.filePath, Buffer.from(data));
+  }
+
+  close(): void {
+    this.persist();
+    this.db.close();
+  }
+}
