@@ -72,7 +72,9 @@ export function AppShell({ children }: AppShellProps): ReactElement {
       sx={{
         height: '100vh',
         width: '100vw',
-        p: gap,
+        px: gap,
+        pb: gap,
+        pt: 0,
         display: 'flex',
         flexDirection: 'column',
         gap,

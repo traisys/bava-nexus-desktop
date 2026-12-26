@@ -108,16 +108,13 @@ export function ActivityBar({ activeView, onSelectView }: ActivityBarProps): Rea
       component="nav"
       data-testid="activity-bar"
       sx={{
-        width: theme.custom.layout.activityBarWidth,
-        py: 1,
+        width: 44,
+        py: 0.5,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'space-between',
-        bgcolor: 'background.paper',
-        border: 1,
-        borderColor: 'border.subtle',
-        borderRadius: `${theme.custom.radii.panel}px`,
+        bgcolor: 'background.default',
         flexShrink: 0
       }}
     >

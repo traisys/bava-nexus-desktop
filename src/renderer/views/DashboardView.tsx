@@ -8,7 +8,6 @@ import {
   Box,
   Button,
   ButtonBase,
-  Chip,
   Paper,
   Stack,
   Table,
@@ -408,16 +407,16 @@ export function DashboardView(): ReactElement {
             </Stack>
           </Stack>
 
-          <Stack spacing={1} sx={{ overflow: 'auto', flex: 1 }}>
+          <Stack spacing={0} sx={{ overflow: 'auto', flex: 1 }}>
             {filteredTasks.map((task) => (
               <Box
                 key={task.id}
                 sx={{
-                  p: 1.25,
-                  borderRadius: `${theme.custom.radii.md}px`,
-                  bgcolor: 'surface.elevated',
-                  border: 1,
+                  py: 1.25,
+                  px: 0.75,
+                  borderBottom: 1,
                   borderColor: 'border.subtle',
+                  '&:last-of-type': { borderBottom: 0 },
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -440,18 +439,13 @@ export function DashboardView(): ReactElement {
                     {task.meta}
                   </Typography>
                 </Box>
-                <Chip
-                  size="small"
-                  label={t(task.stateKey)}
-                  sx={{
-                    flexShrink: 0,
-                    fontSize: '0.72rem',
-                    color: getToneColor(task.tone),
-                    bgcolor: alpha(getToneColor(task.tone), 0.12),
-                    border: 1,
-                    borderColor: alpha(getToneColor(task.tone), 0.3)
-                  }}
-                />
+                <Typography
+                  variant="caption"
+                  fontWeight={600}
+                  sx={{ flexShrink: 0, color: getToneColor(task.tone) }}
+                >
+                  {t(task.stateKey)}
+                </Typography>
               </Box>
             ))}
           </Stack>

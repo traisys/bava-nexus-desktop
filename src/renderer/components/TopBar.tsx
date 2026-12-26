@@ -15,21 +15,21 @@ export function TopBar(): ReactElement {
       component="header"
       data-testid="top-bar"
       sx={{
-        height: theme.custom.layout.topBarHeight,
-        px: 1.5,
+        height: 44,
+        pl: 1.5,
+        pr: '148px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        bgcolor: 'background.paper',
-        border: 1,
-        borderColor: 'border.subtle',
-        borderRadius: `${theme.custom.radii.panel}px`,
-        flexShrink: 0
+        bgcolor: 'background.default',
+        flexShrink: 0,
+        WebkitAppRegion: 'drag',
+        userSelect: 'none'
       }}
     >
       <Stack direction="row" spacing={1.5} alignItems="center">
         <Stack direction="row" spacing={1} alignItems="center">
-          <BrandLogo size={26} />
+          <BrandLogo size={24} />
           <Typography variant="subtitle1" fontWeight={700} color="text.primary">
             {t('app.name')}
           </Typography>
@@ -44,7 +44,7 @@ export function TopBar(): ReactElement {
 
         <Box
           sx={{
-            height: 18,
+            height: 16,
             width: '1px',
             bgcolor: 'border.subtle',
             display: { xs: 'none', sm: 'block' }
@@ -54,14 +54,15 @@ export function TopBar(): ReactElement {
         <Box
           sx={{
             px: 1.25,
-            py: 0.5,
+            py: 0.45,
             borderRadius: `${theme.custom.radii.md}px`,
-            bgcolor: 'surface.elevated',
+            bgcolor: 'background.paper',
             border: 1,
             borderColor: 'border.subtle',
             display: 'flex',
             alignItems: 'center',
-            gap: 0.75
+            gap: 0.75,
+            WebkitAppRegion: 'no-drag'
           }}
         >
           <FolderOpenOutlinedIcon sx={{ fontSize: 15, color: 'primary.main' }} />
@@ -75,7 +76,12 @@ export function TopBar(): ReactElement {
         </Box>
       </Stack>
 
-      <Stack direction="row" spacing={1.25} alignItems="center">
+      <Stack
+        direction="row"
+        spacing={1.25}
+        alignItems="center"
+        sx={{ WebkitAppRegion: 'no-drag' }}
+      >
         <Chip
           size="small"
           label={t('app.agentsActive')}
@@ -107,7 +113,7 @@ export function TopBar(): ReactElement {
             display: 'flex',
             p: 0.25,
             borderRadius: `${theme.custom.radii.md}px`,
-            bgcolor: 'surface.elevated',
+            bgcolor: 'background.paper',
             border: 1,
             borderColor: 'border.subtle'
           }}

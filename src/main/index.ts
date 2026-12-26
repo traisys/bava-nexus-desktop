@@ -90,6 +90,13 @@ function createMainWindow(theme: ThemeId): BrowserWindow {
     title: 'BavaNexus — Modular Multi-Agent AI Platform',
     icon: resolveAssetPath('design', 'assets', 'app-icon.png'),
     backgroundColor: meta.bg,
+    autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: meta.bg,
+      symbolColor: '#94A3B8',
+      height: 44
+    },
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -97,6 +104,8 @@ function createMainWindow(theme: ThemeId): BrowserWindow {
       sandbox: true
     }
   });
+
+  win.setMenu(null);
 
   if (process.env.ELECTRON_RENDERER_URL) {
     void win.loadURL(process.env.ELECTRON_RENDERER_URL);

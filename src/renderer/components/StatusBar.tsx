@@ -25,15 +25,12 @@ export function StatusBar({
       component="footer"
       data-testid="status-bar"
       sx={{
-        height: theme.custom.layout.statusBarHeight,
-        px: 1.5,
+        height: 24,
+        px: 1,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        bgcolor: 'background.paper',
-        border: 1,
-        borderColor: 'border.subtle',
-        borderRadius: `${theme.custom.radii.md}px`,
+        bgcolor: 'background.default',
         flexShrink: 0
       }}
     >
