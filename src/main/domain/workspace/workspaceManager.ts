@@ -1,25 +1,73 @@
 import fs from 'fs';
 import path from 'path';
 import type { WorkspaceFileEntry } from '@shared/agentTypes';
-import { SandboxGuard } from '../security/sandboxGuard';
+import { SandboxGuard, SandboxViolationError } from '../security/sandboxGuard';
 
 const IGNORED_DIRS = new Set(['.git', 'node_modules', 'out', 'dist', 'test-results']);
 const MAX_READ_BYTES = 256 * 1024;
 
 export class WorkspaceManager {
   private readonly roots = new Map<string, string>();
-  private readonly defaultRoot: string;
+  private readonly baseRoot: string;
 
-  constructor(defaultRoot: string) {
-    this.defaultRoot = path.resolve(defaultRoot);
+  constructor(baseRoot: string) {
+    this.baseRoot = path.resolve(baseRoot);
+  }
+
+  getBaseRoot(): string {
+    return this.baseRoot;
+  }
+
+  ensureIsolatedWorkspace(agentId: string, seedFiles?: Record<string, string>): string {
+    const safeSegment = agentId.replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (!safeSegment) {
+      throw new SandboxViolationError(
+        'Invalid agent id for workspace isolation.',
+        agentId,
+        this.baseRoot
+      );
+    }
+
+    const isolatedDir = SandboxGuard.resolveSafePath(this.baseRoot, safeSegment);
+    if (!fs.existsSync(isolatedDir)) {
+      fs.mkdirSync(isolatedDir, { recursive: true });
+    }
+
+    this.roots.set(agentId, isolatedDir);
+
+    if (seedFiles) {
+      for (const [relativePath, content] of Object.entries(seedFiles)) {
+        const targetFile = SandboxGuard.resolveSafePath(isolatedDir, relativePath);
+        if (!fs.existsSync(targetFile)) {
+          const parent = path.dirname(targetFile);
+          if (!fs.existsSync(parent)) {
+            fs.mkdirSync(parent, { recursive: true });
+          }
+          fs.writeFileSync(targetFile, content, 'utf-8');
+        }
+      }
+    }
+
+    return isolatedDir;
   }
 
   getWorkspaceRoot(agentId: string): string {
-    return this.roots.get(agentId) ?? this.defaultRoot;
+    const assigned = this.roots.get(agentId);
+    if (!assigned) {
+      throw new SandboxViolationError(
+        `Agent "${agentId}" does not have an assigned isolated workspace root.`,
+        agentId,
+        this.baseRoot
+      );
+    }
+    return assigned;
   }
 
   setWorkspaceRoot(agentId: string, directoryPath: string): string {
     const resolved = path.resolve(directoryPath);
+    if (!fs.existsSync(resolved)) {
+      fs.mkdirSync(resolved, { recursive: true });
+    }
     this.roots.set(agentId, resolved);
     return resolved;
   }

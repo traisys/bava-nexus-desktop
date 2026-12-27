@@ -18,6 +18,8 @@ export interface AgentManagerOptions {
   workspaceRoot: string;
   provider?: ModelProvider;
   policy?: ToolPolicyConfig;
+  stepTimeoutMs?: number;
+  runTimeoutMs?: number;
 }
 
 export class AgentManager {
@@ -35,10 +37,15 @@ export class AgentManager {
     const provider = options.provider ?? new SandboxProvider();
     const policy = options.policy ?? DEFAULT_TOOL_POLICY;
 
-    this.seedDefaultAgents(provider, policy);
+    this.seedDefaultAgents(provider, policy, options.stepTimeoutMs, options.runTimeoutMs);
   }
 
-  private seedDefaultAgents(provider: ModelProvider, policy: ToolPolicyConfig): void {
+  private seedDefaultAgents(
+    provider: ModelProvider,
+    policy: ToolPolicyConfig,
+    stepTimeoutMs?: number,
+    runTimeoutMs?: number
+  ): void {
     const hooks = {
       onStateChange: (snapshot: AgentSnapshot): void => {
         for (const listener of this.stateListeners) {
@@ -88,10 +95,16 @@ export class AgentManager {
     ];
 
     for (const seed of seeds) {
+      const isolatedRoot = this.workspaceManager.ensureIsolatedWorkspace(seed.id, {
+        'README.md': `# ${seed.name} Isolated Workspace\n\nRole: ${seed.role}\nSandbox Root: ${seed.id}\n`
+      });
+
       const core = new AgentCore(
         {
           ...seed,
-          workspaceRoot: this.workspaceManager.getWorkspaceRoot(seed.id)
+          workspaceRoot: isolatedRoot,
+          stepTimeoutMs,
+          runTimeoutMs
         },
         provider,
         this.toolSystem,
@@ -133,6 +146,10 @@ export class AgentManager {
   async waitForAgent(agentId: string): Promise<AgentSnapshot> {
     const core = this.requireAgent(agentId);
     return core.waitForCompletion();
+  }
+
+  getWorkspaceManager(): WorkspaceManager {
+    return this.workspaceManager;
   }
 
   listWorkspaceFiles(agentId: string): WorkspaceFileEntry[] {

@@ -32,11 +32,27 @@ export class SandboxProvider implements ModelProvider {
     await delayWithAbort(this.stepDelayMs, signal);
 
     const lowerInstruction = input.instruction.toLowerCase();
+    const wantsTraversalCheck =
+      lowerInstruction.includes('../') ||
+      lowerInstruction.includes('..\\') ||
+      lowerInstruction.includes('traversal');
     const wantsShell =
       input.agentId === 'coding' ||
       /(?:^|\s)(test|shell|playwright|audit|run)(?:\s|$)/.test(lowerInstruction);
 
     if (input.stepIndex === 0) {
+      if (wantsTraversalCheck) {
+        return {
+          assistantText: `Attempting to read path requested in "${input.instruction}" through SandboxGuard.`,
+          toolCall: {
+            toolName: 'read_file',
+            args: { path: '../outside-secret.txt' }
+          },
+          done: false,
+          tokensUsed: 310
+        };
+      }
+
       return {
         assistantText: `Inspecting sandboxed workspace structure for "${input.instruction}".`,
         toolCall: {
@@ -49,6 +65,14 @@ export class SandboxProvider implements ModelProvider {
     }
 
     if (input.stepIndex === 1) {
+      const prevObs = input.observations[input.observations.length - 1];
+      if (prevObs?.status === 'blocked') {
+        return {
+          assistantText: `Tool execution was blocked by SandboxGuard: ${prevObs.summary}`,
+          done: true,
+          tokensUsed: 240
+        };
+      }
       if (wantsShell) {
         return {
           assistantText:

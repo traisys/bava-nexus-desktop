@@ -11,7 +11,7 @@ test.describe('BavaNexus Desktop — Phase 3 Live Sandbox & Approval Flow E2E', 
     const pageErrors: string[] = [];
 
     const app = await electron.launch({
-      args: [MAIN_ENTRY, `--user-data-dir=${tmpUserData}`],
+      args: [MAIN_ENTRY, `--user-data-dir=${tmpUserData}`, '--disable-gpu'],
       env: {
         ...process.env,
         BAVANEXUS_SKIP_SPLASH: '1'
@@ -53,6 +53,16 @@ test.describe('BavaNexus Desktop — Phase 3 Live Sandbox & Approval Flow E2E', 
       await expect(page.getByTestId('agent-status-badge')).toContainText('Completed', {
         timeout: 10_000
       });
+
+      // 3. Verify SandboxGuard path-traversal blocking end-to-end on Research Agent
+      await page.getByTestId('agent-card-research').click();
+      await page.getByTestId('agent-input').fill('Inspect ../outside-secret.txt traversal');
+      await page.getByTestId('agent-send-btn').click();
+      await expect(page.getByTestId('agent-status-badge')).toContainText('Completed', {
+        timeout: 10_000
+      });
+      await expect(page.getByTestId('view-workspace')).toContainText('blocked by SandboxGuard');
+      await expect(page.getByTestId('bottom-drawer')).toContainText('security.guard');
 
       expect(pageErrors).toEqual([]);
     } finally {

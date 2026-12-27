@@ -4,6 +4,8 @@ import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { AgentManager } from '../../src/main/domain/agent-manager/agentManager';
 import { SandboxProvider } from '../../src/main/domain/providers/sandboxProvider';
+import type { ModelProvider } from '../../src/main/domain/providers/types';
+import { SandboxViolationError } from '../../src/main/domain/security/sandboxGuard';
 
 async function waitForStatus(
   manager: AgentManager,
@@ -110,6 +112,72 @@ describe('AgentCore & AgentManager lifecycle (Sandbox Mode)', () => {
       expect(allLogText).toContain('[REDACTED]');
 
       manager.stopAgent('coding');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('assigns physically isolated workspace directories per agent and blocks cross-agent traversal', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bavanexus-iso-'));
+    try {
+      const manager = new AgentManager({
+        workspaceRoot: tmpDir,
+        provider: new SandboxProvider(0)
+      });
+
+      const codingRoot = manager.getSnapshot('coding').workspaceRoot;
+      const researchRoot = manager.getSnapshot('research').workspaceRoot;
+      const workspaceRoot = manager.getSnapshot('workspace').workspaceRoot;
+      const knowledgeRoot = manager.getSnapshot('knowledge').workspaceRoot;
+
+      const uniqueRoots = new Set([codingRoot, researchRoot, workspaceRoot, knowledgeRoot]);
+      expect(uniqueRoots.size).toBe(4);
+      expect(codingRoot).toBe(path.join(path.resolve(tmpDir), 'coding'));
+      expect(researchRoot).toBe(path.join(path.resolve(tmpDir), 'research'));
+
+      const wm = manager.getWorkspaceManager();
+      wm.writeFile('coding', 'private.txt', 'coding-only secret');
+
+      expect(wm.listFiles('coding').some((f) => f.relativePath === 'private.txt')).toBe(true);
+      expect(wm.listFiles('research').some((f) => f.relativePath === 'private.txt')).toBe(false);
+
+      expect(() => wm.readFile('research', '../coding/private.txt')).toThrow(
+        SandboxViolationError
+      );
+      expect(() => wm.getWorkspaceRoot('unregistered-agent')).toThrow(SandboxViolationError);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('aborts hung provider runs when stepTimeoutMs is exceeded', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bavanexus-timeout-'));
+    const hangingProvider: ModelProvider = {
+      id: 'hanging-mock',
+      label: 'Hanging Mock Provider',
+      isSandbox: true,
+      planNextStep: (_input, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('Aborted')), { once: true });
+        })
+    };
+
+    try {
+      const manager = new AgentManager({
+        workspaceRoot: tmpDir,
+        provider: hangingProvider,
+        stepTimeoutMs: 50,
+        runTimeoutMs: 500
+      });
+
+      manager.sendInstruction('research', 'Trigger timeout test');
+      const result = await manager.waitForAgent('research');
+
+      expect(result.status).toBe('error');
+      expect(result.messages.some((m) => m.text.includes('Execution timed out'))).toBe(true);
+      expect(
+        manager.getLogs().some((l) => l.level === 'ERROR' && l.message.includes('timed out'))
+      ).toBe(true);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

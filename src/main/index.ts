@@ -134,8 +134,9 @@ async function bootstrap(): Promise<void> {
   const splash = skipSplash ? null : createSplashWindow(initialPrefs.theme);
   updateSplashProgress(splash, 35, 'Initializing local SQLite storage...');
 
+  const workspacesBaseDir = path.join(app.getPath('userData'), 'workspaces');
   const agentManager = new AgentManager({
-    workspaceRoot: app.getAppPath()
+    workspaceRoot: workspacesBaseDir
   });
 
   registerIpcHandlers(preferencesRepo, agentManager);

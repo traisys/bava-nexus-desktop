@@ -17,6 +17,13 @@ import {
 } from '../security/sandboxGuard';
 import { ToolSystem } from '../tools/toolSystem';
 
+export class ExecutionTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ExecutionTimeoutError';
+  }
+}
+
 export interface AgentCoreConfig {
   id: string;
   name: string;
@@ -24,6 +31,8 @@ export interface AgentCoreConfig {
   model: string;
   workspaceRoot: string;
   maxSteps?: number;
+  stepTimeoutMs?: number;
+  runTimeoutMs?: number;
   initialTokens?: number;
   initialMessages?: AgentMessage[];
 }
@@ -39,6 +48,8 @@ function nowTime(): string {
 
 export class AgentCore {
   private readonly maxSteps: number;
+  private readonly stepTimeoutMs: number;
+  private readonly runTimeoutMs: number;
   private status: AgentStatus = 'idle';
   private tokensUsed: number;
   private stepsCompleted = 0;
@@ -56,6 +67,8 @@ export class AgentCore {
     private readonly policy: ToolPolicyConfig = DEFAULT_TOOL_POLICY
   ) {
     this.maxSteps = config.maxSteps ?? 8;
+    this.stepTimeoutMs = config.stepTimeoutMs ?? 30_000;
+    this.runTimeoutMs = config.runTimeoutMs ?? 120_000;
     this.tokensUsed = config.initialTokens ?? 0;
     this.messages = config.initialMessages ? [...config.initialMessages] : [];
   }
@@ -169,6 +182,7 @@ export class AgentCore {
 
   private async executeLoop(instruction: string, signal: AbortSignal): Promise<void> {
     const observations: ToolStepObservation[] = [];
+    let activeExecutionMs = 0;
 
     try {
       for (let step = 0; step < this.maxSteps; step += 1) {
@@ -176,17 +190,32 @@ export class AgentCore {
           return;
         }
 
-        const plan = await this.provider.planNextStep(
-          {
-            agentId: this.config.id,
-            agentName: this.config.name,
-            role: this.config.role,
-            instruction,
-            stepIndex: step,
-            observations
-          },
+        const remainingBeforePlan = this.runTimeoutMs - activeExecutionMs;
+        if (remainingBeforePlan <= 0) {
+          throw new ExecutionTimeoutError(
+            `Run execution budget (${this.runTimeoutMs}ms) exceeded.`
+          );
+        }
+
+        const planDeadlineMs = Math.min(this.stepTimeoutMs, remainingBeforePlan);
+        const planStartedAt = Date.now();
+        const plan = await this.withTimeout(
+          this.provider.planNextStep(
+            {
+              agentId: this.config.id,
+              agentName: this.config.name,
+              role: this.config.role,
+              instruction,
+              stepIndex: step,
+              observations
+            },
+            signal
+          ),
+          planDeadlineMs,
+          `Provider step ${step + 1}`,
           signal
         );
+        activeExecutionMs += Date.now() - planStartedAt;
 
         if (signal.aborted) {
           return;
@@ -301,11 +330,25 @@ export class AgentCore {
         }
 
         try {
-          const result = await this.toolSystem.execute(
-            toolName,
-            { agentId: this.config.id, sandboxMode: this.provider.isSandbox },
-            args
+          const remainingBeforeTool = this.runTimeoutMs - activeExecutionMs;
+          if (remainingBeforeTool <= 0) {
+            throw new ExecutionTimeoutError(
+              `Run execution budget (${this.runTimeoutMs}ms) exceeded before tool "${toolName}".`
+            );
+          }
+          const toolDeadlineMs = Math.min(this.stepTimeoutMs, remainingBeforeTool);
+          const toolStartedAt = Date.now();
+          const result = await this.withTimeout(
+            this.toolSystem.execute(
+              toolName,
+              { agentId: this.config.id, sandboxMode: this.provider.isSandbox },
+              args
+            ),
+            toolDeadlineMs,
+            `Tool "${toolName}"`,
+            signal
           );
+          activeExecutionMs += Date.now() - toolStartedAt;
           observations.push({
             toolName,
             status: needsApproval ? 'approved' : 'executed',
@@ -328,6 +371,9 @@ export class AgentCore {
           this.emitLog('INFO', 'tool.system', `${toolName} -> ${result.summary}`);
           this.emitState();
         } catch (err) {
+          if (err instanceof ExecutionTimeoutError) {
+            throw err;
+          }
           const isViolation = err instanceof SandboxViolationError;
           const msg = err instanceof Error ? err.message : String(err);
           observations.push({
@@ -351,6 +397,23 @@ export class AgentCore {
         this.emitState();
       }
     } catch (err) {
+      if (err instanceof ExecutionTimeoutError) {
+        if (this.abortController && !this.abortController.signal.aborted) {
+          this.abortController.abort();
+        }
+        this.pendingApproval = null;
+        this.status = 'error';
+        this.pushMessage({
+          id: crypto.randomUUID(),
+          sender: 'system',
+          senderName: 'System',
+          timestamp: nowTime(),
+          text: `Execution timed out: ${err.message}`
+        });
+        this.emitLog('ERROR', 'agent.core', `Execution timed out: ${err.message}`);
+        this.emitState();
+        return;
+      }
       if (signal.aborted) {
         return;
       }
@@ -359,6 +422,46 @@ export class AgentCore {
       this.emitLog('ERROR', 'agent.core', `Execution error: ${msg}`);
       this.emitState();
     }
+  }
+
+  private withTimeout<T>(
+    operation: Promise<T>,
+    timeoutMs: number,
+    label: string,
+    signal: AbortSignal
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort);
+        reject(new ExecutionTimeoutError(`${label} exceeded ${timeoutMs}ms timeout.`));
+      }, timeoutMs);
+
+      const onAbort = (): void => {
+        clearTimeout(timer);
+        reject(new Error('Aborted'));
+      };
+
+      if (signal.aborted) {
+        clearTimeout(timer);
+        reject(new Error('Aborted'));
+        return;
+      }
+
+      signal.addEventListener('abort', onAbort, { once: true });
+
+      operation.then(
+        (value) => {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', onAbort);
+          resolve(value);
+        },
+        (err) => {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', onAbort);
+          reject(err);
+        }
+      );
+    });
   }
 
   private waitForApproval(signal: AbortSignal): Promise<ApprovalDecision> {

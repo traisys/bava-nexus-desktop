@@ -7,7 +7,7 @@ const MAIN_ENTRY = path.resolve(__dirname, '../../out/main/index.js');
 
 async function launchApp(userDataDir: string): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
-    args: [MAIN_ENTRY, `--user-data-dir=${userDataDir}`],
+    args: [MAIN_ENTRY, `--user-data-dir=${userDataDir}`, '--disable-gpu'],
     env: {
       ...process.env,
       BAVANEXUS_SKIP_SPLASH: '1'
