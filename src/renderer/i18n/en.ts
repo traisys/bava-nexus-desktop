@@ -41,6 +41,7 @@ export const en = {
   'dashboard.kpi.tokenThroughputMeta': '42,840 tok active session',
   'dashboard.kpi.estimatedCost': 'Estimated Cost',
   'dashboard.kpi.estimatedCostMeta': 'Sandbox Mode active ($0.00 real spend)',
+  'dashboard.kpi.estimatedCostLiveMeta': 'Estimated blended cloud API spend (session)',
   'dashboard.fleetStatus': 'Agent Fleet Status',
   'dashboard.recentTasks': 'Recent Agent Tasks',
   'dashboard.templates': 'Quick-Launch Templates',
@@ -124,6 +125,8 @@ export const en = {
   'providers.routingTitle': 'Per-Agent Model Assignment',
   'providers.routingSubtitle':
     'Assign each specialized agent to Sandbox, local Ollama/LM Studio, or an enabled cloud provider. No silent paid fallbacks are allowed.',
+  'providers.liveToolCallingNote':
+    'Live cloud and local providers currently execute direct text reasoning (single-turn). Full live multi-step tool calling arrives in Phase 5; Sandbox Mode simulates the full tool & approval loop.',
   'providers.dialog.enable': 'Enable provider for live agent routing',
   'providers.dialog.model': 'Default Model ID',
   'providers.dialog.baseUrl': 'API Base URL',

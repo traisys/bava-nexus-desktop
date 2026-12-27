@@ -3,6 +3,11 @@ import os from 'os';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import {
+  estimateProviderCostUsd,
+  formatUsdCost,
+  validateProviderBaseUrl
+} from '@shared/providerTypes';
+import {
   ModelProviderGateway,
   ProviderGatewayError
 } from '../../src/main/domain/providers/modelProviderGateway';
@@ -225,6 +230,34 @@ describe('Phase 4 — SecretStore, ProvidersRepository & ModelProviderGateway', 
     const sandboxHealth = await gateway.testConnection('sandbox');
     expect(sandboxHealth.ok).toBe(true);
 
+    // Per-agent sandbox mode accuracy
+    expect(gateway.isAgentSandbox('coding')).toBe(false);
+    expect(gateway.isAgentSandbox('research')).toBe(true);
+
     db.close();
+  });
+
+  it('rejects insecure or secret-bearing provider baseUrls and calculates estimated cost telemetry', () => {
+    expect(validateProviderBaseUrl('https://integrate.api.nvidia.com/v1/')).toBe(
+      'https://integrate.api.nvidia.com/v1'
+    );
+    expect(validateProviderBaseUrl('http://localhost:11434/v1')).toBe('http://localhost:11434/v1');
+    expect(validateProviderBaseUrl('http://127.0.0.1:1234/v1')).toBe('http://127.0.0.1:1234/v1');
+
+    // Reject remote plain HTTP, embedded credentials, and query params/fragments
+    expect(() => validateProviderBaseUrl('http://remote.example.com/v1')).toThrow(/HTTPS/i);
+    expect(() => validateProviderBaseUrl('https://user:secret@api.openai.com/v1')).toThrow(
+      /credentials/i
+    );
+    expect(() => validateProviderBaseUrl('https://api.openai.com/v1?api_key=sk-123')).toThrow(
+      /query parameters/i
+    );
+
+    // Cost estimation telemetry
+    expect(estimateProviderCostUsd('sandbox', 50_000)).toBe(0);
+    expect(estimateProviderCostUsd('custom', 50_000)).toBe(0);
+    expect(estimateProviderCostUsd('openai', 100_000)).toBeGreaterThan(0);
+    expect(formatUsdCost(0)).toBe('$0.00');
+    expect(formatUsdCost(0.25)).toBe('$0.25');
   });
 });

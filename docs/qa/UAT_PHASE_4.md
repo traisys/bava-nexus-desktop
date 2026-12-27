@@ -3,8 +3,8 @@
 - **Target Release:** `v0.3.0`
 - **Specification:** [`PHASE_4_MODEL_PROVIDER_GATEWAY.md`](../specs/PHASE_4_MODEL_PROVIDER_GATEWAY.md)
 - **Architecture Reference:** [`docs/architecture/OVERVIEW.md`](../architecture/OVERVIEW.md)
-- **Status:** Verified — Ready for `v0.3.0` Tag
-- **Tester:** BavaNexus Project Lead & Automated QA Suite
+- **Status:** Verified — Post-Audit Remediation Complete (`v0.3.1`)
+- **Tester:** BavaNexus Project Lead, Independent Auditor (Terra 6.1 Codex) & Automated QA Suite
 - **Date:** 2026-12-27
 - **Environment:** Windows 11, Node.js v26.7.0, Electron v35.7.5, Vitest, Playwright (`--disable-gpu`)
 
@@ -16,8 +16,8 @@
 | :--- | :--- | :--- | :---: |
 | TypeScript Strict Check | `npm run typecheck` | Zero compiler errors across main, preload, renderer | [x] |
 | Production Bundle Build | `npm run build` | Clean `out/main`, `out/preload`, and `out/renderer` outputs | [x] |
-| Unit Tests (Vitest) | `npm run test:unit` | 23/23 passed across 7 suites (including `SecretStore`, `ProvidersRepository`, `ModelProviderGateway`, `No Silent Paid Fallback`) | [x] |
-| E2E Suite (Playwright) | `npm run test:e2e` | 3/3 suites passed (Phase 2/3.5 smoke, Phase 3 Sandbox/Approval/Traversal, Phase 4 Providers Gateway & persistence) | [x] |
+| Unit Tests (Vitest) | `npm run test:unit` | 26/26 passed across 8 suites (including URL hardening, per-agent `isSandbox`, cost telemetry, `SecretStore`, `ModelProviderGateway`, `General Chat`) | [x] |
+| E2E Suite (Playwright) | `npm run test:e2e` | 4/4 suites passed (Phase 2/3.5 smoke, Phase 3 Sandbox/Approval/Traversal, Phase 4 Providers + Agent Assignment persistence, Phase 4.5 General Chat) | [x] |
 
 ---
 
@@ -31,10 +31,11 @@
 | **UAT-4.4** | **Per-Agent Model Assignment** | Reassign an agent's provider in **Per-Agent Model Assignment** and relaunch. | Assignment persists in SQLite and updates the agent's model label in `AgentManager`. | [x] |
 | **UAT-4.5** | **No Silent Paid Fallback** | Assign an agent to `Custom` (unreachable localhost) while `OpenAI` is enabled. | Gateway throws `ProviderGatewayError` and never silently calls paid cloud providers. | [x] |
 | **UAT-4.6** | **Help & Docs Sync** | Open **Help & Docs** (`?`) → FAQ & Project Blueprint. | FAQ reflects Phase 4 providers & `safeStorage`; Blueprint includes `PHASE_4_MODEL_PROVIDER_GATEWAY.md` and `UAT_PHASE_4.md`. | [x] |
+| **UAT-4.7** | **Endpoint URL Hardening & Cost Telemetry** *(Post-Audit)* | Attempt saving `http://remote.example.com/v1`, embedded credentials, or `?api_key=...`; inspect Dashboard Estimated Cost & Models UI live note. | Insecure/secret-bearing URLs are rejected; Dashboard calculates blended session cost dynamically; UI clearly discloses Phase 5 live tool calling boundary. | [x] |
 
 ---
 
 ## 3. Sign-Off
-- **Automated Gates Passed:** Yes (`typecheck`, `build`, `Vitest` 23/23, `Playwright` Electron E2E 3/3)
-- **Manual UAT Passed:** Yes (verified against `PHASE_4_MODEL_PROVIDER_GATEWAY.md`)
-- **Approved for `v0.3.0` Tag:** Approved
+- **Automated Gates Passed:** Yes (`typecheck`, `build`, `Vitest` 26/26, `Playwright` Electron E2E 4/4)
+- **Manual UAT Passed:** Yes (verified against `PHASE_4_MODEL_PROVIDER_GATEWAY.md` and Terra 6.1 Codex audit remediation)
+- **Approved for Phase 5 Transition:** Approved

@@ -43,6 +43,7 @@ export const cs: Record<TranslationKey, string> = {
   'dashboard.kpi.tokenThroughputMeta': '42 840 tok v aktivní relaci',
   'dashboard.kpi.estimatedCost': 'Odhadované náklady',
   'dashboard.kpi.estimatedCostMeta': 'Aktivní Sandbox režim ($0.00 reálné náklady)',
+  'dashboard.kpi.estimatedCostLiveMeta': 'Odhadované náklady cloudových API (aktivní relace)',
   'dashboard.fleetStatus': 'Stav flotily agentů',
   'dashboard.recentTasks': 'Nedávné úlohy agentů',
   'dashboard.templates': 'Šablony rychlého spuštění',
@@ -126,6 +127,8 @@ export const cs: Record<TranslationKey, string> = {
   'providers.routingTitle': 'Přiřazení modelů jednotlivým agentům',
   'providers.routingSubtitle':
     'Přiřaďte každému agentovi Sandbox, lokální Ollama/LM Studio nebo povolený cloudový model. Tiché přepnutí na placený model je zakázáno.',
+  'providers.liveToolCallingNote':
+    'Živí cloudoví a lokální poskytovatelé v této fázi provádějí přímé textové odpovědi. Plné živé volání nástrojů přibude ve Fázi 5; Sandbox režim simuluje kompletní smyčku nástrojů a schvalování.',
   'providers.dialog.enable': 'Povolit poskytovatele pro živé směrování agentů',
   'providers.dialog.model': 'Výchozí ID modelu',
   'providers.dialog.baseUrl': 'Základní URL API',

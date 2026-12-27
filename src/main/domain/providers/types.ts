@@ -30,5 +30,6 @@ export interface ModelProvider {
   readonly id: string;
   readonly label: string;
   readonly isSandbox: boolean;
+  isAgentSandbox?(agentId: string): boolean;
   planNextStep(input: ProviderStepInput, signal: AbortSignal): Promise<ProviderStepResult>;
 }

@@ -163,6 +163,77 @@ export function getProviderCatalogEntry(providerId: ProviderId): ProviderCatalog
   return entry;
 }
 
+const LOCAL_LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0']);
+
+export function validateProviderBaseUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (trimmed.length === 0) {
+    return '';
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('Invalid baseUrl: must be a valid HTTP(S) URL.');
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('Invalid baseUrl: only http:// (local) and https:// protocols are allowed.');
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('Invalid baseUrl: embedded URL credentials are not allowed.');
+  }
+
+  if (parsed.search || parsed.hash) {
+    throw new Error(
+      'Invalid baseUrl: query parameters and fragments are forbidden to prevent plaintext secret storage.'
+    );
+  }
+
+  if (parsed.protocol === 'http:' && !LOCAL_LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())) {
+    throw new Error(
+      'Invalid baseUrl: plain HTTP is restricted to local loopback hosts (localhost / 127.0.0.1). Use HTTPS for remote endpoints.'
+    );
+  }
+
+  return trimmed.replace(/\/+$/, '');
+}
+
+const PROVIDER_BLENDED_USD_PER_1M_TOKENS: Record<ProviderId, number> = {
+  sandbox: 0,
+  custom: 0,
+  gemini: 0.35,
+  nvidia: 0.6,
+  openrouter: 1.2,
+  openai: 2.5,
+  claude: 3.0
+};
+
+export function estimateProviderCostUsd(providerId: ProviderId, tokensUsed: number): number {
+  if (!Number.isFinite(tokensUsed) || tokensUsed <= 0) {
+    return 0;
+  }
+  const rate = PROVIDER_BLENDED_USD_PER_1M_TOKENS[providerId] ?? 0;
+  return (tokensUsed / 1_000_000) * rate;
+}
+
+export function extractProviderIdFromModelLabel(modelLabel: string): ProviderId {
+  const prefix = modelLabel.split('/')[0]?.trim().toLowerCase();
+  return isProviderId(prefix) ? prefix : 'sandbox';
+}
+
+export function formatUsdCost(usd: number): string {
+  if (!Number.isFinite(usd) || usd <= 0) {
+    return '$0.00';
+  }
+  if (usd < 0.01) {
+    return `$${usd.toFixed(4)}`;
+  }
+  return `$${usd.toFixed(2)}`;
+}
+
 export function sanitizeProviderConfigUpdate(input: unknown): ProviderConfigUpdateInput {
   if (typeof input !== 'object' || input === null) {
     throw new Error('Invalid provider update payload: expected an object');
@@ -198,11 +269,7 @@ export function sanitizeProviderConfigUpdate(input: unknown): ProviderConfigUpda
     if (typeof record.baseUrl !== 'string') {
       throw new Error('Invalid baseUrl: expected string');
     }
-    const trimmed = record.baseUrl.trim();
-    if (trimmed.length > 0 && !/^https?:\/\/.+/i.test(trimmed)) {
-      throw new Error('Invalid baseUrl: must start with http:// or https://');
-    }
-    patch.baseUrl = trimmed.replace(/\/+$/, '');
+    patch.baseUrl = validateProviderBaseUrl(record.baseUrl);
   }
 
   if ('apiKey' in record && record.apiKey !== undefined) {

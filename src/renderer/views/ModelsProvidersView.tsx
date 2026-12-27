@@ -452,9 +452,23 @@ export function ModelsProvidersView(): ReactElement {
           <HubOutlinedIcon sx={{ fontSize: 18, color: 'primary.main' }} />
           <Typography variant="subtitle1">{t('providers.routingTitle')}</Typography>
         </Stack>
-        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 2 }}>
+        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1.5 }}>
           {t('providers.routingSubtitle')}
         </Typography>
+
+        <Alert
+          severity="info"
+          variant="outlined"
+          sx={{
+            mb: 2,
+            borderColor: 'border.strong',
+            bgcolor: 'surface.elevated',
+            color: 'text.secondary',
+            '& .MuiAlert-icon': { color: 'primary.light' }
+          }}
+        >
+          {t('providers.liveToolCallingNote')}
+        </Alert>
 
         <Box
           sx={{

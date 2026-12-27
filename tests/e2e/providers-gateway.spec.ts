@@ -65,17 +65,26 @@ test.describe('BavaNexus Desktop — Phase 4 Model Provider Gateway E2E', () => 
 
       await expect(page.getByTestId('provider-card-custom')).toContainText('qwen2.5-coder:14b');
 
+      // 3b. Reassign Research Agent to Custom provider and verify persistence across restart
+      const researchSelect = page.getByTestId('agent-provider-select-research');
+      await researchSelect.locator('..').click();
+      await page.getByRole('option', { name: 'Custom OpenAI-Compatible' }).click();
+      await expect(researchSelect).toHaveValue('custom');
+
       // Allow SQLite flush
       await page.waitForTimeout(300);
       await app.close();
 
-      // 4. Relaunch and verify SQLite persistence
+      // 4. Relaunch and verify SQLite persistence for both provider config & agent assignment
       const relaunched = await launchApp(tmpUserData);
       try {
         await relaunched.page.getByTestId('nav-providers').click();
         await expect(relaunched.page.getByTestId('provider-card-custom')).toContainText(
           'qwen2.5-coder:14b'
         );
+        await expect(
+          relaunched.page.getByTestId('agent-provider-select-research')
+        ).toHaveValue('custom');
       } finally {
         await relaunched.app.close();
       }

@@ -343,10 +343,13 @@ export class AgentCore {
           }
           const toolDeadlineMs = Math.min(this.stepTimeoutMs, remainingBeforeTool);
           const toolStartedAt = Date.now();
+          const isSandboxMode = this.provider.isAgentSandbox
+            ? this.provider.isAgentSandbox(this.config.id)
+            : this.provider.isSandbox;
           const result = await this.withTimeout(
             this.toolSystem.execute(
               toolName,
-              { agentId: this.config.id, sandboxMode: this.provider.isSandbox },
+              { agentId: this.config.id, sandboxMode: isSandboxMode },
               args
             ),
             toolDeadlineMs,
