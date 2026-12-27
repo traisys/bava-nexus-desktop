@@ -116,7 +116,23 @@ export const cs: Record<TranslationKey, string> = {
   'providers.enabled': 'Aktivní',
   'providers.standby': 'Připraven',
   'providers.apiKeyEncrypted': 'Uloženo přes Electron safeStorage',
-  'providers.customEndpoint': 'OpenAI-kompatibilní endpoint (Ollama / LM Studio / OpenRouter)',
+  'providers.customEndpoint': 'OpenAI-kompatibilní endpoint (Ollama / LM Studio / vLLM)',
+  'providers.noKeyNeeded': 'Offline simulace · bez nutnosti API klíče',
+  'providers.keySaved': 'Šifrovaný klíč uložen',
+  'providers.tier.sandbox': 'Sandbox',
+  'providers.tier.local': 'Lokální / Vlastní',
+  'providers.tier.cloud': 'Cloud API',
+  'providers.routingTitle': 'Přiřazení modelů jednotlivým agentům',
+  'providers.routingSubtitle':
+    'Přiřaďte každému agentovi Sandbox, lokální Ollama/LM Studio nebo povolený cloudový model. Tiché přepnutí na placený model je zakázáno.',
+  'providers.dialog.enable': 'Povolit poskytovatele pro živé směrování agentů',
+  'providers.dialog.model': 'Výchozí ID modelu',
+  'providers.dialog.baseUrl': 'Základní URL API',
+  'providers.dialog.apiKey': 'API klíč (šifrováno při uložení)',
+  'providers.dialog.apiKeyPlaceholder': 'Vložte API klíč pro zašifrování přes OS safeStorage...',
+  'providers.dialog.clearKey': 'Smazat uložený klíč',
+  'providers.dialog.cancel': 'Zrušit',
+  'providers.dialog.save': 'Uložit konfiguraci',
 
   // Settings View
   'settings.title': 'Nastavení platformy',
@@ -171,9 +187,9 @@ export const cs: Record<TranslationKey, string> = {
   'help.faq.q5': 'Mohou pracovat více agentů paralelně bez vzájemných konfliktů?',
   'help.faq.a5':
     'Ano. Agent Manager spouští nezávislé smyčky Agent Core souběžně, přičemž každý agent má vlastní izolovaný kontext pracovního prostoru a živý proud logů.',
-  'help.faq.q6': 'Jak budou řešeny API klíče a lokální modely v živém režimu?',
+  'help.faq.q6': 'Jak jsou řešeny API klíče a lokální modely v živém režimu?',
   'help.faq.a6':
-    'Od Fáze 4 (Model Provider Gateway) se cloudové API klíče šifrují pomocí Electron safeStorage v Main procesu — nikdy se neukládají v čitelné podobě. Podporovány jsou i lokální OpenAI-kompatibilní servery (Ollama, LM Studio) bez skrytých placených přepnutí.',
+    'Brána Model Provider Gateway podporuje OpenAI, Google Gemini, Anthropic Claude, NVIDIA NIM, OpenRouter i vlastní OpenAI-kompatibilní servery (Ollama, LM Studio). API klíče se šifrují přes Electron safeStorage v Main procesu, nikdy se neukládají v čitelné podobě a tiché přepnutí na placené modely je zakázáno.',
   'help.faq.q7': 'Odesílá lokální RAG moje soukromé dokumenty do cloudu?',
   'help.faq.a7':
     'Ne. Pipeline Znalostí a RAG (Fáze 6) běží lokálně v Node.js/TypeScriptu a indexuje soubory Markdown, TXT, PDF a DOCX do lokálního vektorového úložiště s citacemi zdrojových fragmentů.',

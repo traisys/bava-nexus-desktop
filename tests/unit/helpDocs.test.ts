@@ -17,15 +17,16 @@ describe('Help & Docs Center (Phase 3.5)', () => {
     expect(ids).toContain('agents');
     expect(ids).toContain('architecture-overview');
     expect(ids).toContain('spec-phase-3-5');
+    expect(ids).toContain('spec-phase-4');
 
     for (const doc of BLUEPRINT_DOCS) {
       expect(doc.content.trim().length).toBeGreaterThan(100);
     }
   });
 
-  it('tracks Phase 3.5 as the current roadmap milestone', () => {
+  it('tracks Phase 4 as the current roadmap milestone', () => {
     const current = BLUEPRINT_PHASES.filter((phase) => phase.status === 'current');
-    expect(current.map((p) => p.id)).toEqual(['phase-3-5']);
+    expect(current.map((p) => p.id)).toEqual(['phase-4']);
   });
 
   it('parses headings, code blocks, lists, blockquotes, and tables safely', () => {

@@ -114,7 +114,23 @@ export const en = {
   'providers.enabled': 'Enabled',
   'providers.standby': 'Standby',
   'providers.apiKeyEncrypted': 'Stored via Electron safeStorage',
-  'providers.customEndpoint': 'OpenAI-Compatible Endpoint (Ollama / LM Studio / OpenRouter)',
+  'providers.customEndpoint': 'OpenAI-Compatible Endpoint (Ollama / LM Studio / vLLM)',
+  'providers.noKeyNeeded': 'Offline simulation · no API key required',
+  'providers.keySaved': 'Encrypted key saved',
+  'providers.tier.sandbox': 'Sandbox',
+  'providers.tier.local': 'Local / Custom',
+  'providers.tier.cloud': 'Cloud API',
+  'providers.routingTitle': 'Per-Agent Model Assignment',
+  'providers.routingSubtitle':
+    'Assign each specialized agent to Sandbox, local Ollama/LM Studio, or an enabled cloud provider. No silent paid fallbacks are allowed.',
+  'providers.dialog.enable': 'Enable provider for live agent routing',
+  'providers.dialog.model': 'Default Model ID',
+  'providers.dialog.baseUrl': 'API Base URL',
+  'providers.dialog.apiKey': 'API Key (encrypted at rest)',
+  'providers.dialog.apiKeyPlaceholder': 'Paste API key to encrypt via OS safeStorage...',
+  'providers.dialog.clearKey': 'Remove saved key',
+  'providers.dialog.cancel': 'Cancel',
+  'providers.dialog.save': 'Save Configuration',
 
   // Settings View
   'settings.title': 'Platform Settings',
@@ -169,9 +185,9 @@ export const en = {
   'help.faq.q5': 'Can multiple agents work in parallel without conflicting?',
   'help.faq.a5':
     'Yes. Agent Manager runs independent Agent Core loops concurrently, each bound to its own isolated workspace context and live telemetry log stream.',
-  'help.faq.q6': 'How will API keys and local models be handled in Live Mode?',
+  'help.faq.q6': 'How are API keys and local models handled in Live Mode?',
   'help.faq.a6':
-    'Starting in Phase 4 (Model Provider Gateway), cloud API keys are encrypted via Electron safeStorage in the Main process — never saved in plaintext. Local OpenAI-compatible runtimes (Ollama, LM Studio) are also supported with zero silent paid fallbacks.',
+    'The Model Provider Gateway supports OpenAI, Google Gemini, Anthropic Claude, NVIDIA NIM, OpenRouter, and Custom OpenAI-compatible servers (Ollama, LM Studio). API keys are encrypted via Electron safeStorage in the Main process and never saved in plaintext, with strict No Silent Paid Fallback enforcement.',
   'help.faq.q7': 'Does Local RAG send my private documents to external clouds?',
   'help.faq.a7':
     'No. The Phase 6 Knowledge & RAG pipeline runs locally in Node.js/TypeScript, indexing Markdown, TXT, PDF, and DOCX files into a local vector store with source chunk citations.',

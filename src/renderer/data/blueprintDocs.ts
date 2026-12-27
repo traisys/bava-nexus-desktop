@@ -10,6 +10,7 @@ import uatPhase3Md from '@repo/docs/qa/UAT_PHASE_3.md?raw';
 import specPhase2Md from '@repo/docs/specs/PHASE_2_APP_SHELL.md?raw';
 import specPhase3Md from '@repo/docs/specs/PHASE_3_AGENT_CORE.md?raw';
 import specPhase35Md from '@repo/docs/specs/PHASE_3_5_HELP_DOCS.md?raw';
+import specPhase4Md from '@repo/docs/specs/PHASE_4_MODEL_PROVIDER_GATEWAY.md?raw';
 
 export type BlueprintDocGroup = 'governance' | 'architecture' | 'specs';
 
@@ -36,8 +37,8 @@ export const BLUEPRINT_PHASES: readonly BlueprintPhase[] = [
   { id: 'phase-1', code: 'P1', version: 'v0.0.2', title: 'Design Spec', status: 'done' },
   { id: 'phase-2', code: 'P2', version: 'v0.1.0', title: 'App Shell', status: 'done' },
   { id: 'phase-3', code: 'P3', version: 'v0.2.0', title: 'Agent Core', status: 'done' },
-  { id: 'phase-3-5', code: 'P3.5', version: 'v0.2.1', title: 'Help & Docs', status: 'current' },
-  { id: 'phase-4', code: 'P4', version: 'v0.3.0', title: 'Providers', status: 'planned' },
+  { id: 'phase-3-5', code: 'P3.5', version: 'v0.2.1', title: 'Help & Docs', status: 'done' },
+  { id: 'phase-4', code: 'P4', version: 'v0.3.0', title: 'Providers', status: 'current' },
   { id: 'phase-5', code: 'P5', version: 'v0.4.0', title: 'Tools & Agents', status: 'planned' },
   { id: 'phase-6', code: 'P6', version: 'v0.5.0', title: 'Local RAG', status: 'planned' },
   { id: 'phase-7', code: 'P7', version: 'v0.6.0', title: 'Orchestrator', status: 'planned' },
@@ -86,6 +87,13 @@ export const BLUEPRINT_DOCS: readonly BlueprintDocEntry[] = [
     path: 'design/design.md',
     group: 'architecture',
     content: designMd
+  },
+  {
+    id: 'spec-phase-4',
+    title: 'Phase 4 Spec — Model Provider Gateway',
+    path: 'docs/specs/PHASE_4_MODEL_PROVIDER_GATEWAY.md',
+    group: 'specs',
+    content: specPhase4Md
   },
   {
     id: 'spec-phase-3-5',
