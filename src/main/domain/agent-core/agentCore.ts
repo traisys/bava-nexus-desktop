@@ -77,6 +77,11 @@ export class AgentCore {
     return this.config.id;
   }
 
+  setModelLabel(modelLabel: string): void {
+    this.config.model = modelLabel;
+    this.emitState();
+  }
+
   getSnapshot(): AgentSnapshot {
     return {
       id: this.config.id,

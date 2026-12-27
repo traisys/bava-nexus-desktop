@@ -6,8 +6,15 @@ import type {
   WorkspaceFileEntry
 } from '@shared/agentTypes';
 import { IPC_CHANNELS } from '@shared/ipc';
+import {
+  isProviderId,
+  type AgentModelAssignment,
+  type ProviderConfigView,
+  type ProviderConnectionResult
+} from '@shared/providerTypes';
 import type { AppPreferences, PlatformInfo } from '@shared/types';
 import { AgentManager } from '../domain/agent-manager/agentManager';
+import { ModelProviderGateway } from '../domain/providers/modelProviderGateway';
 import { PreferencesRepository } from '../storage/preferencesRepo';
 
 function assertNonEmptyString(value: unknown, field: string): string {
@@ -26,7 +33,8 @@ function assertDecision(value: unknown): ApprovalDecision {
 
 export function registerIpcHandlers(
   preferencesRepo: PreferencesRepository,
-  agentManager: AgentManager
+  agentManager: AgentManager,
+  providerGateway: ModelProviderGateway
 ): void {
   ipcMain.handle(IPC_CHANNELS.PREFERENCES_GET, (): AppPreferences => {
     return preferencesRepo.get();
@@ -90,6 +98,50 @@ export function registerIpcHandlers(
     IPC_CHANNELS.AGENTS_LIST_FILES,
     (_event, agentId: unknown): WorkspaceFileEntry[] => {
       return agentManager.listWorkspaceFiles(assertNonEmptyString(agentId, 'agentId'));
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PROVIDERS_LIST, (): ProviderConfigView[] => {
+    return providerGateway.listConfigs();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.PROVIDERS_UPDATE,
+    (_event, input: unknown): ProviderConfigView => {
+      return providerGateway.updateConfig(input);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.PROVIDERS_CLEAR_KEY,
+    (_event, providerId: unknown): ProviderConfigView => {
+      if (!isProviderId(providerId)) {
+        throw new Error(`Invalid provider id: ${String(providerId)}`);
+      }
+      return providerGateway.clearApiKey(providerId);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.PROVIDERS_TEST_CONNECTION,
+    (_event, providerId: unknown): Promise<ProviderConnectionResult> => {
+      if (!isProviderId(providerId)) {
+        throw new Error(`Invalid provider id: ${String(providerId)}`);
+      }
+      return providerGateway.testConnection(providerId);
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.PROVIDERS_GET_ASSIGNMENTS, (): AgentModelAssignment[] => {
+    return providerGateway.listAssignments();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.PROVIDERS_SET_ASSIGNMENT,
+    (_event, input: unknown): AgentModelAssignment => {
+      const saved = providerGateway.setAssignment(input);
+      agentManager.updateAgentModelLabel(saved.agentId, `${saved.providerId} / ${saved.model}`);
+      return saved;
     }
   );
 }

@@ -4,9 +4,12 @@ import { app, BrowserWindow } from 'electron';
 import type { ThemeId } from '@shared/types';
 import { IPC_CHANNELS } from '@shared/ipc';
 import { AgentManager } from './domain/agent-manager/agentManager';
+import { ModelProviderGateway } from './domain/providers/modelProviderGateway';
+import { ElectronSecretCipher } from './domain/security/secretStore';
 import { registerIpcHandlers } from './ipc/registerIpc';
 import { BavaDatabase } from './storage/database';
 import { PreferencesRepository } from './storage/preferencesRepo';
+import { ProvidersRepository } from './storage/providersRepo';
 
 const THEME_META: Record<ThemeId, { bg: string; accent: string; splashFile: string }> = {
   'cyber-emerald': {
@@ -134,12 +137,29 @@ async function bootstrap(): Promise<void> {
   const splash = skipSplash ? null : createSplashWindow(initialPrefs.theme);
   updateSplashProgress(splash, 35, 'Initializing local SQLite storage...');
 
+  const secretCipher = new ElectronSecretCipher();
+  const providersRepo = new ProvidersRepository(database, secretCipher);
+  const providerGateway = new ModelProviderGateway(providersRepo);
+
   const workspacesBaseDir = path.join(app.getPath('userData'), 'workspaces');
   const agentManager = new AgentManager({
-    workspaceRoot: workspacesBaseDir
+    workspaceRoot: workspacesBaseDir,
+    provider: providerGateway
   });
 
-  registerIpcHandlers(preferencesRepo, agentManager);
+  // Sync persisted agent model labels on startup
+  for (const assignment of providerGateway.listAssignments()) {
+    try {
+      agentManager.updateAgentModelLabel(
+        assignment.agentId,
+        `${assignment.providerId} / ${assignment.model}`
+      );
+    } catch {
+      // Ignore assignments for unknown agent ids
+    }
+  }
+
+  registerIpcHandlers(preferencesRepo, agentManager, providerGateway);
   updateSplashProgress(splash, 68, 'Initializing Agent Core & Sandbox Guard...');
 
   const mainWindow = createMainWindow(initialPrefs.theme, skipSplash);

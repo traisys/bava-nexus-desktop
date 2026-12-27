@@ -6,6 +6,13 @@ import type {
   WorkspaceFileEntry
 } from '@shared/agentTypes';
 import { IPC_CHANNELS } from '@shared/ipc';
+import type {
+  AgentModelAssignment,
+  ProviderConfigUpdateInput,
+  ProviderConfigView,
+  ProviderConnectionResult,
+  ProviderId
+} from '@shared/providerTypes';
 import type { AppPreferences, BavaNexusAPI, PlatformInfo } from '@shared/types';
 
 const bavaNexusApi: BavaNexusAPI = {
@@ -53,6 +60,19 @@ const bavaNexusApi: BavaNexusAPI = {
         ipcRenderer.removeListener(IPC_CHANNELS.AGENTS_LOG_EVENT, handler);
       };
     }
+  },
+  providers: {
+    list: (): Promise<ProviderConfigView[]> => ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_LIST),
+    update: (input: ProviderConfigUpdateInput): Promise<ProviderConfigView> =>
+      ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_UPDATE, input),
+    clearKey: (providerId: ProviderId): Promise<ProviderConfigView> =>
+      ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_CLEAR_KEY, providerId),
+    testConnection: (providerId: ProviderId): Promise<ProviderConnectionResult> =>
+      ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_TEST_CONNECTION, providerId),
+    getAssignments: (): Promise<AgentModelAssignment[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_GET_ASSIGNMENTS),
+    setAssignment: (assignment: AgentModelAssignment): Promise<AgentModelAssignment> =>
+      ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_SET_ASSIGNMENT, assignment)
   }
 };
 

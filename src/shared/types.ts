@@ -4,6 +4,7 @@ import type {
   ApprovalDecision,
   WorkspaceFileEntry
 } from './agentTypes';
+import type { ProvidersAPI } from './providerTypes';
 
 export const THEME_IDS = ['cyber-emerald', 'deep-indigo', 'titanium-slate'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -73,6 +74,7 @@ export interface BavaNexusAPI {
     getPlatformInfo: () => Promise<PlatformInfo>;
   };
   agents: AgentsAPI;
+  providers: ProvidersAPI;
 }
 
 export function isThemeId(value: unknown): value is ThemeId {

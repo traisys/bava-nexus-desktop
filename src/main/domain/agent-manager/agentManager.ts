@@ -143,6 +143,12 @@ export class AgentManager {
     return core.stop();
   }
 
+  updateAgentModelLabel(agentId: string, modelLabel: string): AgentSnapshot {
+    const core = this.requireAgent(agentId);
+    core.setModelLabel(modelLabel);
+    return core.getSnapshot();
+  }
+
   async waitForAgent(agentId: string): Promise<AgentSnapshot> {
     const core = this.requireAgent(agentId);
     return core.waitForCompletion();

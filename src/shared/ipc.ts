@@ -11,5 +11,11 @@ export const IPC_CHANNELS = {
   AGENTS_CLEAR_LOGS: 'bavanexus:agents:clearLogs',
   AGENTS_LIST_FILES: 'bavanexus:agents:listFiles',
   AGENTS_STATE_EVENT: 'bavanexus:agents:stateEvent',
-  AGENTS_LOG_EVENT: 'bavanexus:agents:logEvent'
+  AGENTS_LOG_EVENT: 'bavanexus:agents:logEvent',
+  PROVIDERS_LIST: 'bavanexus:providers:list',
+  PROVIDERS_UPDATE: 'bavanexus:providers:update',
+  PROVIDERS_CLEAR_KEY: 'bavanexus:providers:clearKey',
+  PROVIDERS_TEST_CONNECTION: 'bavanexus:providers:testConnection',
+  PROVIDERS_GET_ASSIGNMENTS: 'bavanexus:providers:getAssignments',
+  PROVIDERS_SET_ASSIGNMENT: 'bavanexus:providers:setAssignment'
 } as const;
