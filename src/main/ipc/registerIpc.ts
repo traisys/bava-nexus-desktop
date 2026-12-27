@@ -91,6 +91,10 @@ export function registerIpcHandlers(
     return agentManager.stopAgent(assertNonEmptyString(agentId, 'agentId'));
   });
 
+  ipcMain.handle(IPC_CHANNELS.AGENTS_CLEAR_MESSAGES, (_event, agentId: unknown): AgentSnapshot => {
+    return agentManager.clearAgentMessages(assertNonEmptyString(agentId, 'agentId'));
+  });
+
   ipcMain.handle(IPC_CHANNELS.AGENTS_GET_LOGS, (): AgentLogEntry[] => {
     return agentManager.getLogs();
   });

@@ -28,9 +28,21 @@ export function buildUserPrompt(input: ProviderStepInput): string {
     return input.instruction;
   }
   const obsSummary = input.observations
-    .map((obs) => `[${obs.toolName}:${obs.status}] ${obs.summary}`)
-    .join('\n');
-  return `${input.instruction}\n\nPrevious tool observations:\n${obsSummary}`;
+    .map((obs, idx) => {
+      const trimmedOutput = obs.output ? obs.output.slice(0, 1800) : '';
+      return trimmedOutput
+        ? `Step ${idx + 1} [${obs.toolName}:${obs.status}] ${obs.summary}\nOutput:\n${trimmedOutput}`
+        : `Step ${idx + 1} [${obs.toolName}:${obs.status}] ${obs.summary}`;
+    })
+    .join('\n\n');
+  return [
+    `Original task: ${input.instruction}`,
+    '',
+    `Completed tool steps so far (${input.observations.length}):`,
+    obsSummary,
+    '',
+    'Continue from the results above. Do NOT repeat an identical read/list tool call if its output is already shown above. Proceed to the next required write_file/run_shell step or provide your final summary if the task is complete.'
+  ].join('\n');
 }
 
 export function buildFinalStepResult(text: string, tokensUsed: number): ProviderStepResult {

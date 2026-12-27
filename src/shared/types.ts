@@ -64,6 +64,7 @@ export interface AgentsAPI {
     decision: ApprovalDecision
   ) => Promise<AgentSnapshot>;
   stop: (agentId: string) => Promise<AgentSnapshot>;
+  clearMessages: (agentId: string) => Promise<AgentSnapshot>;
   getLogs: () => Promise<AgentLogEntry[]>;
   clearLogs: () => Promise<void>;
   listFiles: (agentId: string) => Promise<WorkspaceFileEntry[]>;

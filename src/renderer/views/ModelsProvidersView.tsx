@@ -11,6 +11,7 @@ import {
   Alert,
   Box,
   Button,
+  ButtonBase,
   Chip,
   CircularProgress,
   Dialog,
@@ -642,12 +643,20 @@ export function ModelsProvidersView(): ReactElement {
                     </Typography>
                   )}
 
-                  <Stack
-                    direction="row"
-                    spacing={0.75}
-                    flexWrap="wrap"
-                    useFlexGap
-                    sx={{ mt: 1, maxHeight: 140, overflowY: 'auto' }}
+                  <Box
+                    sx={{
+                      mt: 1,
+                      maxHeight: 190,
+                      overflowY: 'auto',
+                      borderRadius: `${theme.custom.radii.md}px`,
+                      border: 1,
+                      borderColor: 'border.subtle',
+                      bgcolor: 'background.default',
+                      p: 0.5,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 0.35
+                    }}
                   >
                     {(liveModels.length > 0 ? liveModels : editingProvider.availableModels)
                       .filter(
@@ -655,26 +664,43 @@ export function ModelsProvidersView(): ReactElement {
                           !modelFilter.trim() ||
                           m.toLowerCase().includes(modelFilter.trim().toLowerCase())
                       )
-                      .slice(0, 60)
-                      .map((preset) => (
-                        <Chip
-                          key={preset}
-                          size="small"
-                          label={preset}
-                          onClick={() => setFormModel(preset)}
-                          sx={{
-                            fontFamily: theme.custom.fontMono,
-                            fontSize: '0.7rem',
-                            bgcolor:
-                              formModel === preset
-                                ? alpha(theme.palette.primary.main, 0.2)
-                                : 'surface.elevated',
-                            border: 1,
-                            borderColor: formModel === preset ? 'primary.main' : 'border.subtle'
-                          }}
-                        />
-                      ))}
-                  </Stack>
+                      .slice(0, 100)
+                      .map((preset) => {
+                        const selected = formModel === preset;
+                        return (
+                          <ButtonBase
+                            key={preset}
+                            onClick={() => setFormModel(preset)}
+                            sx={{
+                              width: '100%',
+                              px: 1.25,
+                              py: 0.65,
+                              borderRadius: `${theme.custom.radii.sm}px`,
+                              justifyContent: 'space-between',
+                              textAlign: 'left',
+                              fontFamily: theme.custom.fontMono,
+                              fontSize: '0.76rem',
+                              color: selected ? 'primary.light' : 'text.primary',
+                              bgcolor: selected
+                                ? alpha(theme.palette.primary.main, 0.16)
+                                : 'transparent',
+                              '&:hover': {
+                                bgcolor: selected
+                                  ? alpha(theme.palette.primary.main, 0.22)
+                                  : alpha(theme.palette.text.primary, 0.06)
+                              }
+                            }}
+                          >
+                            <span>{preset}</span>
+                            {selected && (
+                              <CheckCircleOutlineRoundedIcon
+                                sx={{ fontSize: 15, color: 'primary.light' }}
+                              />
+                            )}
+                          </ButtonBase>
+                        );
+                      })}
+                  </Box>
                 </Box>
 
                 {editingProvider.editableBaseUrl && (

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
@@ -33,6 +33,7 @@ export function BottomDrawer({ activeAgentId, onCollapse }: BottomDrawerProps): 
   const [manualShellLines, setManualShellLines] = useState<string[]>([]);
   const [shellCmd, setShellCmd] = useState<string>('');
   const [runningCmd, setRunningCmd] = useState<boolean>(false);
+  const outputRef = useRef<HTMLDivElement | null>(null);
 
   const targetAgent =
     agents.find((a) => a.id === activeAgentId) ??
@@ -132,6 +133,12 @@ export function BottomDrawer({ activeAgentId, onCollapse }: BottomDrawerProps): 
       : activeTab === 'logs'
         ? formattedLogs
         : OUTPUT_LINES;
+
+  useEffect(() => {
+    if (outputRef.current) {
+      outputRef.current.scrollTop = outputRef.current.scrollHeight;
+    }
+  }, [activeLines.length, activeTab]);
 
   return (
     <Box
@@ -244,6 +251,7 @@ export function BottomDrawer({ activeAgentId, onCollapse }: BottomDrawerProps): 
       </Box>
 
       <Box
+        ref={outputRef}
         sx={{
           flex: 1,
           overflow: 'auto',

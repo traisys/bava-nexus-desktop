@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import CodeOutlinedIcon from '@mui/icons-material/CodeOutlined';
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
@@ -6,6 +6,7 @@ import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
+import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
@@ -16,12 +17,14 @@ import {
   Button,
   ButtonBase,
   Chip,
+  CircularProgress,
   IconButton,
   InputBase,
   MenuItem,
   Paper,
   Select,
   Stack,
+  Tooltip,
   Typography
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
@@ -110,9 +113,44 @@ export function AgentWorkspaceView(): ReactElement {
   const [draft, setDraft] = useState<string>('');
   const [providers, setProviders] = useState<ProviderConfigView[]>(() => buildFallbackConfigs());
   const [assignments, setAssignments] = useState<AgentModelAssignment[]>([]);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const dialogueScrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeAgent = agents.find((a) => a.id === selectedAgentId) ?? agents[0];
   const isDirty = selectedFile.length > 0 && fileContent !== savedContent;
+
+  // Auto-scroll agent dialogue to latest message / approval card / running indicator
+  useEffect(() => {
+    if (dialogueScrollRef.current) {
+      dialogueScrollRef.current.scrollTop = dialogueScrollRef.current.scrollHeight;
+    }
+  }, [
+    activeAgent?.id,
+    activeAgent?.messages.length,
+    activeAgent?.pendingApproval?.id,
+    activeAgent?.status
+  ]);
+
+  const copyDialogueText = async (key: string, text: string): Promise<void> => {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+    }
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1500);
+  };
+
+  const handleCopyFullDialogue = async (): Promise<void> => {
+    if (!activeAgent || activeAgent.messages.length === 0) return;
+    const transcript = activeAgent.messages
+      .map((m) => `### ${m.senderName} (${m.timestamp})\n\n${m.text}`)
+      .join('\n\n---\n\n');
+    await copyDialogueText('dialogue-all', transcript);
+  };
+
+  const handleClearDialogue = async (): Promise<void> => {
+    if (!activeAgent) return;
+    await window.bavaNexus?.agents.clearMessages(activeAgent.id);
+  };
 
   // Load provider configs & assignments for inline model switcher
   useEffect(() => {
@@ -473,7 +511,35 @@ export function AgentWorkspaceView(): ReactElement {
                 {t('workspace.dialogueTitle')}
               </Typography>
 
-              <Stack direction="row" spacing={0.75} alignItems="center">
+              <Stack direction="row" spacing={0.5} alignItems="center">
+                <Tooltip title={copiedKey === 'dialogue-all' ? t('chat.copied') : t('chat.copyAll')}>
+                  <span>
+                    <IconButton
+                      size="small"
+                      disabled={!activeAgent || activeAgent.messages.length === 0}
+                      onClick={() => void handleCopyFullDialogue()}
+                      sx={{ color: copiedKey === 'dialogue-all' ? 'primary.light' : 'text.secondary' }}
+                    >
+                      {copiedKey === 'dialogue-all' ? (
+                        <CheckRoundedIcon sx={{ fontSize: 15 }} />
+                      ) : (
+                        <ContentCopyOutlinedIcon sx={{ fontSize: 15 }} />
+                      )}
+                    </IconButton>
+                  </span>
+                </Tooltip>
+                <Tooltip title={t('chat.clear')}>
+                  <span>
+                    <IconButton
+                      size="small"
+                      disabled={!activeAgent || activeAgent.messages.length === 0}
+                      onClick={() => void handleClearDialogue()}
+                      sx={{ color: 'text.secondary' }}
+                    >
+                      <RestartAltRoundedIcon sx={{ fontSize: 16 }} />
+                    </IconButton>
+                  </span>
+                </Tooltip>
                 {isBusy ? (
                   <Button
                     size="small"
@@ -503,6 +569,7 @@ export function AgentWorkspaceView(): ReactElement {
             </Box>
 
             <Stack
+              ref={dialogueScrollRef}
               spacing={1.25}
               sx={{
                 flex: 1,
@@ -543,7 +610,7 @@ export function AgentWorkspaceView(): ReactElement {
                         : 'border.subtle'
                     }}
                   >
-                    <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.4 }}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.4 }}>
                       <Typography
                         variant="caption"
                         fontWeight={600}
@@ -551,13 +618,31 @@ export function AgentWorkspaceView(): ReactElement {
                       >
                         {msg.senderName}
                       </Typography>
-                      <Typography
-                        variant="caption"
-                        color="text.disabled"
-                        sx={{ fontFamily: theme.custom.fontMono, fontSize: '0.68rem' }}
-                      >
-                        {msg.timestamp}
-                      </Typography>
+                      <Stack direction="row" spacing={0.5} alignItems="center">
+                        <Typography
+                          variant="caption"
+                          color="text.disabled"
+                          sx={{ fontFamily: theme.custom.fontMono, fontSize: '0.68rem' }}
+                        >
+                          {msg.timestamp}
+                        </Typography>
+                        <Tooltip title={copiedKey === msg.id ? t('chat.copied') : t('workspace.copy')}>
+                          <IconButton
+                            size="small"
+                            onClick={() => void copyDialogueText(msg.id, msg.text)}
+                            sx={{
+                              p: 0.25,
+                              color: copiedKey === msg.id ? 'primary.light' : 'text.disabled'
+                            }}
+                          >
+                            {copiedKey === msg.id ? (
+                              <CheckRoundedIcon sx={{ fontSize: 13 }} />
+                            ) : (
+                              <ContentCopyOutlinedIcon sx={{ fontSize: 13 }} />
+                            )}
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
                     </Stack>
 
                     {msg.toolCall && (
@@ -591,6 +676,28 @@ export function AgentWorkspaceView(): ReactElement {
                   </Box>
                 );
               })}
+
+              {activeAgent?.status === 'running' && (
+                <Stack
+                  data-testid="agent-running-indicator"
+                  direction="row"
+                  spacing={1}
+                  alignItems="center"
+                  sx={{
+                    px: 1.25,
+                    py: 0.9,
+                    borderRadius: `${theme.custom.radii.md}px`,
+                    bgcolor: alpha(theme.palette.primary.main, 0.08),
+                    border: 1,
+                    borderColor: alpha(theme.palette.primary.main, 0.3)
+                  }}
+                >
+                  <CircularProgress size={14} />
+                  <Typography variant="caption" color="primary.light" fontWeight={600}>
+                    {t('chat.thinking')}
+                  </Typography>
+                </Stack>
+              )}
 
               {activeAgent?.pendingApproval && (
                 <Box
@@ -725,24 +832,30 @@ export function AgentWorkspaceView(): ReactElement {
                 </Select>
               </Stack>
 
-              <Stack direction="row" spacing={0.75} alignItems="center">
+              <Stack direction="row" spacing={0.75} alignItems="flex-end">
                 <InputBase
                   fullWidth
+                  multiline
+                  maxRows={5}
                   inputProps={{ 'data-testid': 'agent-input' }}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSend();
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
                   }}
                   placeholder={t('workspace.inputPlaceholder')}
                   sx={{
                     px: 1.25,
-                    py: 0.6,
+                    py: 0.75,
                     borderRadius: `${theme.custom.radii.md}px`,
                     bgcolor: 'surface.elevated',
                     border: 1,
                     borderColor: 'border.subtle',
-                    fontSize: '0.82rem'
+                    fontSize: '0.82rem',
+                    lineHeight: 1.45
                   }}
                 />
                 <IconButton

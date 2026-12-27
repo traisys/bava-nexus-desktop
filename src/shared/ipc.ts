@@ -7,6 +7,7 @@ export const IPC_CHANNELS = {
   AGENTS_SEND_INSTRUCTION: 'bavanexus:agents:sendInstruction',
   AGENTS_RESOLVE_APPROVAL: 'bavanexus:agents:resolveApproval',
   AGENTS_STOP: 'bavanexus:agents:stop',
+  AGENTS_CLEAR_MESSAGES: 'bavanexus:agents:clearMessages',
   AGENTS_GET_LOGS: 'bavanexus:agents:getLogs',
   AGENTS_CLEAR_LOGS: 'bavanexus:agents:clearLogs',
   AGENTS_LIST_FILES: 'bavanexus:agents:listFiles',

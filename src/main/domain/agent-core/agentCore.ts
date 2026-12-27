@@ -169,6 +169,18 @@ export class AgentCore {
     return this.getSnapshot();
   }
 
+  clearMessages(): AgentSnapshot {
+    if (this.status === 'running' || this.status === 'awaiting_approval') {
+      this.stop();
+    }
+    this.messages = [];
+    this.stepsCompleted = 0;
+    this.status = 'idle';
+    this.pendingApproval = null;
+    this.emitState();
+    return this.getSnapshot();
+  }
+
   stop(): AgentSnapshot {
     if (this.abortController) {
       this.abortController.abort();
@@ -198,6 +210,7 @@ export class AgentCore {
   private async executeLoop(instruction: string, signal: AbortSignal): Promise<void> {
     const observations: ToolStepObservation[] = [];
     let activeExecutionMs = 0;
+    let lastToolSignature = '';
 
     try {
       for (let step = 0; step < this.maxSteps; step += 1) {
@@ -269,6 +282,19 @@ export class AgentCore {
           this.emitLog('ERROR', 'tool.system', `Rejected unknown tool "${toolName}"`);
           continue;
         }
+
+        const currentSignature = `${toolName}:${JSON.stringify(args)}`;
+        if (toolDef.riskTier === 'read-only' && currentSignature === lastToolSignature) {
+          observations.push({
+            toolName,
+            status: 'blocked',
+            summary: `Loop guard: "${toolName}" was already executed with identical arguments. Use the previous output and proceed to the next action or finish.`,
+            output: ''
+          });
+          this.emitLog('WARN', 'agent.core', `Loop guard prevented duplicate ${toolName} call`);
+          continue;
+        }
+        lastToolSignature = currentSignature;
 
         const needsApproval = requiresToolApproval(toolDef.riskTier, this.policy, toolName);
         let decision: ApprovalDecision = 'approve';
@@ -411,6 +437,14 @@ export class AgentCore {
 
       if (!signal.aborted) {
         this.status = 'completed';
+        const budgetMsg = `Reached maximum step budget (${this.maxSteps} steps) before completion. Send "continue" to resume or refine your instruction.`;
+        this.pushMessage({
+          id: crypto.randomUUID(),
+          sender: 'system',
+          senderName: 'System',
+          timestamp: nowTime(),
+          text: budgetMsg
+        });
         this.emitLog('WARN', 'agent.core', `Reached maxSteps (${this.maxSteps}) budget`);
         this.emitState();
       }
@@ -437,6 +471,13 @@ export class AgentCore {
       }
       const msg = err instanceof Error ? err.message : String(err);
       this.status = 'error';
+      this.pushMessage({
+        id: crypto.randomUUID(),
+        sender: 'system',
+        senderName: 'System Error',
+        timestamp: nowTime(),
+        text: redactSecrets(msg)
+      });
       this.emitLog('ERROR', 'agent.core', `Execution error: ${msg}`);
       this.emitState();
     }

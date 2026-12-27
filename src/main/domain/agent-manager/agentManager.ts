@@ -148,6 +148,11 @@ export class AgentManager {
     return core.stop();
   }
 
+  clearAgentMessages(agentId: string): AgentSnapshot {
+    const core = this.requireAgent(agentId);
+    return core.clearMessages();
+  }
+
   updateAgentModelLabel(agentId: string, modelLabel: string): AgentSnapshot {
     const core = this.requireAgent(agentId);
     core.setModelLabel(modelLabel);
