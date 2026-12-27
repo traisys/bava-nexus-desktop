@@ -18,7 +18,8 @@
     "paths": {
       "@shared/*": ["src/shared/*"],
       "@renderer/*": ["src/renderer/*"],
-      "@design/*": ["design/*"]
+      "@design/*": ["design/*"],
+      "@repo/*": ["./*"]
     }
   },
   "include": [

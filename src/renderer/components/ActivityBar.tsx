@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
+import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import MemoryOutlinedIcon from '@mui/icons-material/MemoryOutlined';
@@ -51,12 +52,20 @@ const PRIMARY_ITEMS: NavItem[] = [
   }
 ];
 
-const SETTINGS_ITEM: NavItem = {
-  id: 'settings',
-  labelKey: 'nav.settings',
-  shortcut: '6',
-  icon: <SettingsOutlinedIcon fontSize="small" />
-};
+const UTILITY_ITEMS: NavItem[] = [
+  {
+    id: 'help',
+    labelKey: 'nav.help',
+    shortcut: '7',
+    icon: <HelpOutlineOutlinedIcon fontSize="small" />
+  },
+  {
+    id: 'settings',
+    labelKey: 'nav.settings',
+    shortcut: '6',
+    icon: <SettingsOutlinedIcon fontSize="small" />
+  }
+];
 
 interface ActivityBarProps {
   activeView: ViewId;
@@ -122,7 +131,9 @@ export function ActivityBar({ activeView, onSelectView }: ActivityBarProps): Rea
         {PRIMARY_ITEMS.map(renderItem)}
       </Stack>
 
-      <Box>{renderItem(SETTINGS_ITEM)}</Box>
+      <Stack spacing={0.75} alignItems="center">
+        {UTILITY_ITEMS.map(renderItem)}
+      </Stack>
     </Box>
   );
 }

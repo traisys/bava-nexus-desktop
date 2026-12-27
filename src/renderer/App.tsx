@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell';
 import { useAppState } from './state/AppStateProvider';
 import { AgentWorkspaceView } from './views/AgentWorkspaceView';
 import { DashboardView } from './views/DashboardView';
+import { HelpDocsView } from './views/HelpDocsView';
 import { KnowledgeRagView } from './views/KnowledgeRagView';
 import { ModelsProvidersView } from './views/ModelsProvidersView';
 import { OrchestratorView } from './views/OrchestratorView';
@@ -25,6 +26,8 @@ export function App(): ReactElement {
         return <ModelsProvidersView />;
       case 'settings':
         return <SettingsView />;
+      case 'help':
+        return <HelpDocsView />;
     }
   };
 

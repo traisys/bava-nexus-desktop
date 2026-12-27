@@ -19,7 +19,7 @@ export function SettingsView(): ReactElement {
   const [guardSandbox, setGuardSandbox] = useState<boolean>(true);
 
   const shortcuts = [
-    { label: t('settings.shortcut.views'), keys: '1 - 6' },
+    { label: t('settings.shortcut.views'), keys: '1 - 7' },
     { label: t('settings.shortcut.theme'), keys: 'Alt + T' },
     { label: t('settings.shortcut.locale'), keys: 'Alt + L' },
     { label: t('settings.shortcut.drawer'), keys: 'Ctrl + `' }

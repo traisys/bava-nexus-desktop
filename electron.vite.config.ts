@@ -25,7 +25,8 @@ export default defineConfig({
       alias: {
         '@renderer': resolve(__dirname, 'src/renderer'),
         '@shared': resolve(__dirname, 'src/shared'),
-        '@design': resolve(__dirname, 'design')
+        '@design': resolve(__dirname, 'design'),
+        '@repo': resolve(__dirname)
       }
     },
     plugins: [react()]

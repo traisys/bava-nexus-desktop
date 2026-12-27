@@ -1,0 +1,132 @@
+import agentsMd from '@repo/AGENTS.md?raw';
+import readmeMd from '@repo/README.md?raw';
+import roadmapMd from '@repo/ROADMAP.md?raw';
+import designMd from '@repo/design/design.md?raw';
+import adr0001Md from '@repo/docs/adr/0001-tech-stack-and-modular-architecture.md?raw';
+import overviewMd from '@repo/docs/architecture/OVERVIEW.md?raw';
+import testingStrategyMd from '@repo/docs/qa/TESTING_STRATEGY.md?raw';
+import uatPhase2Md from '@repo/docs/qa/UAT_PHASE_2.md?raw';
+import uatPhase3Md from '@repo/docs/qa/UAT_PHASE_3.md?raw';
+import specPhase2Md from '@repo/docs/specs/PHASE_2_APP_SHELL.md?raw';
+import specPhase3Md from '@repo/docs/specs/PHASE_3_AGENT_CORE.md?raw';
+import specPhase35Md from '@repo/docs/specs/PHASE_3_5_HELP_DOCS.md?raw';
+
+export type BlueprintDocGroup = 'governance' | 'architecture' | 'specs';
+
+export interface BlueprintDocEntry {
+  id: string;
+  title: string;
+  path: string;
+  group: BlueprintDocGroup;
+  content: string;
+}
+
+export type PhaseStatus = 'done' | 'current' | 'planned';
+
+export interface BlueprintPhase {
+  id: string;
+  code: string;
+  version: string;
+  title: string;
+  status: PhaseStatus;
+}
+
+export const BLUEPRINT_PHASES: readonly BlueprintPhase[] = [
+  { id: 'phase-0', code: 'P0', version: 'v0.0.1', title: 'Governance', status: 'done' },
+  { id: 'phase-1', code: 'P1', version: 'v0.0.2', title: 'Design Spec', status: 'done' },
+  { id: 'phase-2', code: 'P2', version: 'v0.1.0', title: 'App Shell', status: 'done' },
+  { id: 'phase-3', code: 'P3', version: 'v0.2.0', title: 'Agent Core', status: 'done' },
+  { id: 'phase-3-5', code: 'P3.5', version: 'v0.2.1', title: 'Help & Docs', status: 'current' },
+  { id: 'phase-4', code: 'P4', version: 'v0.3.0', title: 'Providers', status: 'planned' },
+  { id: 'phase-5', code: 'P5', version: 'v0.4.0', title: 'Tools & Agents', status: 'planned' },
+  { id: 'phase-6', code: 'P6', version: 'v0.5.0', title: 'Local RAG', status: 'planned' },
+  { id: 'phase-7', code: 'P7', version: 'v0.6.0', title: 'Orchestrator', status: 'planned' },
+  { id: 'phase-8', code: 'P8', version: 'v1.0.0', title: 'QA & Release', status: 'planned' }
+] as const;
+
+export const BLUEPRINT_DOCS: readonly BlueprintDocEntry[] = [
+  {
+    id: 'roadmap',
+    title: 'Delivery Roadmap',
+    path: 'ROADMAP.md',
+    group: 'governance',
+    content: roadmapMd
+  },
+  {
+    id: 'readme',
+    title: 'Project Overview',
+    path: 'README.md',
+    group: 'governance',
+    content: readmeMd
+  },
+  {
+    id: 'agents',
+    title: 'AI Engineering Governance',
+    path: 'AGENTS.md',
+    group: 'governance',
+    content: agentsMd
+  },
+  {
+    id: 'architecture-overview',
+    title: 'System Architecture',
+    path: 'docs/architecture/OVERVIEW.md',
+    group: 'architecture',
+    content: overviewMd
+  },
+  {
+    id: 'adr-0001',
+    title: 'ADR-0001: Tech Stack & Modular Monolith',
+    path: 'docs/adr/0001-tech-stack-and-modular-architecture.md',
+    group: 'architecture',
+    content: adr0001Md
+  },
+  {
+    id: 'design-spec',
+    title: 'UI/UX Design Specification',
+    path: 'design/design.md',
+    group: 'architecture',
+    content: designMd
+  },
+  {
+    id: 'spec-phase-3-5',
+    title: 'Phase 3.5 Spec — Help & Docs',
+    path: 'docs/specs/PHASE_3_5_HELP_DOCS.md',
+    group: 'specs',
+    content: specPhase35Md
+  },
+  {
+    id: 'spec-phase-3',
+    title: 'Phase 3 Spec — Agent Core & Sandbox',
+    path: 'docs/specs/PHASE_3_AGENT_CORE.md',
+    group: 'specs',
+    content: specPhase3Md
+  },
+  {
+    id: 'spec-phase-2',
+    title: 'Phase 2 Spec — Application Shell',
+    path: 'docs/specs/PHASE_2_APP_SHELL.md',
+    group: 'specs',
+    content: specPhase2Md
+  },
+  {
+    id: 'testing-strategy',
+    title: 'QA & Testing Strategy',
+    path: 'docs/qa/TESTING_STRATEGY.md',
+    group: 'specs',
+    content: testingStrategyMd
+  },
+  {
+    id: 'uat-phase-3',
+    title: 'UAT Report — Phase 3',
+    path: 'docs/qa/UAT_PHASE_3.md',
+    group: 'specs',
+    content: uatPhase3Md
+  },
+  {
+    id: 'uat-phase-2',
+    title: 'UAT Report — Phase 2',
+    path: 'docs/qa/UAT_PHASE_2.md',
+    group: 'specs',
+    content: uatPhase2Md
+  }
+] as const;

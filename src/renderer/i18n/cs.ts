@@ -16,6 +16,7 @@ export const cs: Record<TranslationKey, string> = {
   'nav.knowledge': 'Znalosti a RAG',
   'nav.providers': 'Modely a poskytovatelé',
   'nav.settings': 'Nastavení platformy',
+  'nav.help': 'Nápověda a dokumentace',
 
   // Status labels
   'status.active': 'Aktivní',
@@ -138,5 +139,102 @@ export const cs: Record<TranslationKey, string> = {
     'Pozastaví volání run_shell a zobrazí interaktivní kartu bezpečnostního schválení.',
   'settings.guardrail.sandbox': 'Vynutit striktní sandbox pracovního adresáře',
   'settings.guardrail.sandboxDesc':
-    'Blokuje relativní přechod mimo připojený pracovní adresář agenta.'
+    'Blokuje relativní přechod mimo připojený pracovní adresář agenta.',
+
+  // Help & Docs View (Phase 3.5)
+  'help.title': 'Nápověda a dokumentace',
+  'help.subtitle': 'Časté dotazy, role agentů, architektura platformy a dokumentace vzniku projektu',
+  'help.tab.faq': 'FAQ',
+  'help.tab.agents': 'Agenti a technologie',
+  'help.tab.blueprint': 'Plán projektu',
+
+  'help.faq.searchPlaceholder': 'Hledat ve FAQ (např. Sandbox, schválení, API klíče, RAG)...',
+  'help.faq.empty': 'Žádné položky FAQ neodpovídají hledání. Zkuste jiné klíčové slovo nebo resetujte filtr.',
+  'help.faq.cat.all': 'Vše',
+  'help.faq.cat.sandbox': 'Sandbox',
+  'help.faq.cat.security': 'Bezpečnost',
+  'help.faq.cat.agents': 'Agenti',
+  'help.faq.cat.platform': 'Platforma',
+
+  'help.faq.q1': 'Stojí Sandbox režim peníze nebo vyžaduje API klíče?',
+  'help.faq.a1':
+    'Ne. Sandbox režim běží zcela lokálně bez jakýchkoliv API klíčů a s náklady $0.00. Simuluje vícekrokové běhy agentů, volání nástrojů i bezpečnostní schvalování.',
+  'help.faq.q2': 'Může agent spustit shell příkaz nebo smazat soubory bez mého souhlasu?',
+  'help.faq.a2':
+    'Ne. Rizikové operace jako spuštění shellu nebo destruktivní úpravy souborů se automaticky pozastaví a zobrazí interaktivní kartu Schválit / Zamítnout. Bez potvrzení se nic neprovede.',
+  'help.faq.q3': 'Jak SandboxGuard chrání můj lokální souborový systém?',
+  'help.faq.a3':
+    'Každý souborový nástroj vyhodnocuje kanonickou cestu vůči kořenovému adresáři agenta a odmítá pokusy o únik mimo vymezený workspace (např. pomocí ../).',
+  'help.faq.q4': 'Jak zastavím běžícího nebo zaseknutého agenta?',
+  'help.faq.a4':
+    'V Pracovním prostoru agentů můžete kdykoliv použít tlačítko Zastavit / Kill. Každý běh agenta má navíc nastavené limity kroků a časové limity.',
+  'help.faq.q5': 'Mohou pracovat více agentů paralelně bez vzájemných konfliktů?',
+  'help.faq.a5':
+    'Ano. Agent Manager spouští nezávislé smyčky Agent Core souběžně, přičemž každý agent má vlastní izolovaný kontext pracovního prostoru a živý proud logů.',
+  'help.faq.q6': 'Jak budou řešeny API klíče a lokální modely v živém režimu?',
+  'help.faq.a6':
+    'Od Fáze 4 (Model Provider Gateway) se cloudové API klíče šifrují pomocí Electron safeStorage v Main procesu — nikdy se neukládají v čitelné podobě. Podporovány jsou i lokální OpenAI-kompatibilní servery (Ollama, LM Studio) bez skrytých placených přepnutí.',
+  'help.faq.q7': 'Odesílá lokální RAG moje soukromé dokumenty do cloudu?',
+  'help.faq.a7':
+    'Ne. Pipeline Znalostí a RAG (Fáze 6) běží lokálně v Node.js/TypeScriptu a indexuje soubory Markdown, TXT, PDF a DOCX do lokálního vektorového úložiště s citacemi zdrojových fragmentů.',
+  'help.faq.q8': 'Jak rychle přepnu barevné téma nebo jazyk EN / CS?',
+  'help.faq.a8':
+    'Stiskněte Alt + T pro přepínání mezi Cyber Emerald, Deep Indigo a Titanium Slate, nebo Alt + L (případně tlačítko EN/CS v pravém horním rohu) pro okamžitou změnu jazyka.',
+
+  'help.quickRef.shortcuts': 'Klávesové zkratky',
+  'help.quickRef.buildTitle': 'Živá dokumentace v aplikaci',
+  'help.quickRef.buildDesc':
+    'Sekce Nápověda a dokumentace roste průběžně s každou fází roadmapy — s každým milníkem přibývají návody k poskytovatelům, nástrojům, RAG i orchestrátoru.',
+
+  'help.agents.sectionTitle': 'Flotila specializovaných agentů',
+  'help.agents.sectionSubtitle':
+    'Všichni specializovaní agenti sdílejí stejnou smyčku Agent Core a bezpečnostní model SandboxGuard.',
+  'help.agents.status.sandboxReady': 'Připraven v Sandboxu',
+  'help.agents.status.planned': 'Plánováno',
+  'help.agents.coding.name': 'Coding Agent',
+  'help.agents.coding.role':
+    'Analyzuje repozitáře, navrhuje strukturované úpravy, zobrazuje diffy a spouští build/testy po explicitním schválení.',
+  'help.agents.coding.tools': 'read_file · write_file · run_shell',
+  'help.agents.workspace.name': 'Workspace Agent',
+  'help.agents.workspace.role':
+    'Prochází strom projektu, kontroluje strukturu adresářů, vyhledává soubory a provádí hlídané operace nad workspace.',
+  'help.agents.workspace.tools': 'list_dir · read_file · search_files',
+  'help.agents.research.name': 'Research Agent',
+  'help.agents.research.role':
+    'Syntetizuje technické podklady, porovnává architektonické varianty a vytváří strukturované Markdown specifikace.',
+  'help.agents.research.tools': 'read_file · summarize · write_report',
+  'help.agents.knowledge.name': 'Knowledge / RAG Agent',
+  'help.agents.knowledge.role':
+    'Indexuje lokální kolekce dokumentů do fragmentů a odpovídá na doménové dotazy s přesnými citacemi zdrojů.',
+  'help.agents.knowledge.tools': 'rag_index · rag_search · cite_chunks',
+  'help.agents.qa.name': 'QA / Tester Agent',
+  'help.agents.qa.role':
+    'Spouští automatizované unit a Playwright E2E testy, ověřuje akceptační kritéria a sestavuje UAT reporty.',
+  'help.agents.qa.tools': 'run_tests · verify_uat · report_diff',
+
+  'help.tech.sectionTitle': 'Klíčové technologie platformy',
+  'help.tech.sectionSubtitle':
+    'Stručný přehled modulární monolitické architektury, na které běží BavaNexus Desktop.',
+  'help.tech.agentCore.title': 'Agent Core a systém nástrojů',
+  'help.tech.agentCore.desc':
+    'Deterministická smyčka pro příjem úloh, typovaná schémata nástrojů, limity kroků, zrušení běhu a strukturovanou telemetrii.',
+  'help.tech.sandboxGuard.title': 'SandboxGuard a schvalovací brána',
+  'help.tech.sandboxGuard.desc':
+    'Kanonický sandbox cest v kombinaci s klasifikací rizik nástrojů (čtení, zápis, spuštění) a povinným schválením operátorem.',
+  'help.tech.providerGateway.title': 'Brána poskytovatelů modelů',
+  'help.tech.providerGateway.desc':
+    'Jednotné směrování mezi Sandbox režimem, OpenAI, Gemini, Claude a lokálními OpenAI-kompatibilními servery s šifrováním klíčů v safeStorage.',
+  'help.tech.localRag.title': 'Lokální znalosti a RAG',
+  'help.tech.localRag.desc':
+    'Zpracování dokumentů, chunking, embeddingy a lokální sémantické vyhledávání přímo v procesu bez potřeby externího Pythonu.',
+  'help.tech.orchestrator.title': 'Multi-agentní orchestrátor',
+  'help.tech.orchestrator.desc':
+    'Koordinované sekvenční i paralelní pipeline s explicitním předáváním JSON/Markdown artefaktů mezi specializovanými agenty.',
+
+  'help.blueprint.phasesTitle': 'Životní cyklus vývoje (Fáze 0 → Fáze 8)',
+  'help.blueprint.phasesSubtitle': 'Milníky Spec-Driven vývoje sledované přímo v tomto repozitáři',
+  'help.blueprint.group.governance': 'Řízení a plán',
+  'help.blueprint.group.architecture': 'Architektura a design',
+  'help.blueprint.group.specs': 'Specifikace a QA reporty',
+  'help.blueprint.sourceBadge': 'Zdrojový dokument · EN'
 };

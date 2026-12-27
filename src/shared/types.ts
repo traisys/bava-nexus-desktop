@@ -17,7 +17,8 @@ export const VIEW_IDS = [
   'orchestrator',
   'knowledge',
   'providers',
-  'settings'
+  'settings',
+  'help'
 ] as const;
 export type ViewId = (typeof VIEW_IDS)[number];
 

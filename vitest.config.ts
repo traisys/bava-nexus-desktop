@@ -6,7 +6,8 @@ export default defineConfig({
     alias: {
       '@shared': resolve(__dirname, 'src/shared'),
       '@renderer': resolve(__dirname, 'src/renderer'),
-      '@design': resolve(__dirname, 'design')
+      '@design': resolve(__dirname, 'design'),
+      '@repo': resolve(__dirname)
     }
   },
   test: {

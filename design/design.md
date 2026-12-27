@@ -14,6 +14,7 @@ The layout is designed to stay consistent across all specialized agents while ad
   4. Knowledge & RAG
   5. Models & Providers
   6. Platform Settings
+  7. Help & Docs (`?` utility icon positioned directly above Settings)
 - **Navigation Panel (`240px–320px`, resizable):** Two-section vertical sidebar:
   - *Top:* Live **Active Agents** deck with real-time status badges (`Active`, `Idle`, `Indexing`, `Ready`, `Awaiting Approval`).
   - *Bottom:* **Workspace Explorer** (project file tree or knowledge collections).
@@ -97,7 +98,7 @@ Approved high-resolution visual references located in `design/mockups/`:
 - **Technical Specification:** [`docs/specs/PHASE_2_APP_SHELL.md`](../docs/specs/PHASE_2_APP_SHELL.md).
 - **Core Stack:** Electron + React + TypeScript + Material UI (MUI) + Vite.
 - **Resizable Layout:** `react-resizable-panels` for flexible sidebars, split canvas, and collapsible bottom drawer.
-- **Keyboard Shortcuts:** `1`–`6` (Activity Bar views), `Alt + T` (cycle themes), `Alt + L` (toggle `EN` / `CS`).
+- **Keyboard Shortcuts:** `1`–`7` (Activity Bar views), `Alt + T` (cycle themes), `Alt + L` (toggle `EN` / `CS`).
 - **Code Editor (Phase 5):** Monaco Editor (or CodeMirror 6) integrated inside the Coding Agent canvas.
 - **Embedded Terminal (Phase 5):** `xterm.js` + `node-pty` for interactive PowerShell (Windows) / shell sessions.
 - **Localization:** Full bilingual UI (**English `en`** and **Czech `cs`**) switchable at runtime.

@@ -14,6 +14,7 @@ export const en = {
   'nav.knowledge': 'Knowledge & RAG',
   'nav.providers': 'Models & Providers',
   'nav.settings': 'Platform Settings',
+  'nav.help': 'Help & Docs',
 
   // Status labels
   'status.active': 'Active',
@@ -136,7 +137,104 @@ export const en = {
     'Pauses run_shell invocations and displays an interactive Security Approval Card.',
   'settings.guardrail.sandbox': 'Enforce strict workspace directory sandboxing',
   'settings.guardrail.sandboxDesc':
-    'Blocks relative path traversal outside the mounted workspace directory.'
+    'Blocks relative path traversal outside the mounted workspace directory.',
+
+  // Help & Docs View (Phase 3.5)
+  'help.title': 'Help & Docs',
+  'help.subtitle': 'Frequently asked questions, agent roles, platform architecture, and project blueprint',
+  'help.tab.faq': 'FAQ',
+  'help.tab.agents': 'Agents & Tech',
+  'help.tab.blueprint': 'Project Blueprint',
+
+  'help.faq.searchPlaceholder': 'Search FAQ (e.g. Sandbox, Approve, API keys, RAG)...',
+  'help.faq.empty': 'No FAQ entries match your search. Try another keyword or reset the category filter.',
+  'help.faq.cat.all': 'All',
+  'help.faq.cat.sandbox': 'Sandbox',
+  'help.faq.cat.security': 'Security',
+  'help.faq.cat.agents': 'Agents',
+  'help.faq.cat.platform': 'Platform',
+
+  'help.faq.q1': 'Does Sandbox Mode cost money or require API keys?',
+  'help.faq.a1':
+    'No. Sandbox Mode runs completely locally with zero API keys and $0.00 spend. It simulates multi-step agent runs, tool calls, and security approvals so you can explore BavaNexus safely out-of-the-box.',
+  'help.faq.q2': 'Can an agent run shell commands or delete files without my permission?',
+  'help.faq.a2':
+    'No. Risky operations such as shell execution or destructive file edits automatically pause and display an interactive Approve / Deny security card. Nothing executes until you explicitly approve it.',
+  'help.faq.q3': 'How does SandboxGuard protect my local filesystem?',
+  'help.faq.a3':
+    'Every file tool resolves canonical paths against the agent workspace root and rejects path traversal attempts (such as ../) outside the assigned directory.',
+  'help.faq.q4': 'How do I stop an agent that is running or stuck?',
+  'help.faq.a4':
+    'Use the Stop / Kill control in Agent Workspace at any time. Every agent run also enforces step limits and timeouts to prevent runaway execution.',
+  'help.faq.q5': 'Can multiple agents work in parallel without conflicting?',
+  'help.faq.a5':
+    'Yes. Agent Manager runs independent Agent Core loops concurrently, each bound to its own isolated workspace context and live telemetry log stream.',
+  'help.faq.q6': 'How will API keys and local models be handled in Live Mode?',
+  'help.faq.a6':
+    'Starting in Phase 4 (Model Provider Gateway), cloud API keys are encrypted via Electron safeStorage in the Main process — never saved in plaintext. Local OpenAI-compatible runtimes (Ollama, LM Studio) are also supported with zero silent paid fallbacks.',
+  'help.faq.q7': 'Does Local RAG send my private documents to external clouds?',
+  'help.faq.a7':
+    'No. The Phase 6 Knowledge & RAG pipeline runs locally in Node.js/TypeScript, indexing Markdown, TXT, PDF, and DOCX files into a local vector store with source chunk citations.',
+  'help.faq.q8': 'How do I switch themes or toggle English / Czech quickly?',
+  'help.faq.a8':
+    'Press Alt + T to cycle across Cyber Emerald, Deep Indigo, and Titanium Slate, or press Alt + L (or use the top-right EN/CS pill) to switch languages instantaneously.',
+
+  'help.quickRef.shortcuts': 'Keyboard Shortcuts',
+  'help.quickRef.buildTitle': 'Living In-App Documentation',
+  'help.quickRef.buildDesc':
+    'This Help & Docs center grows incrementally with every roadmap phase — new providers, specialized tools, RAG, and orchestration guides are added as each milestone ships.',
+
+  'help.agents.sectionTitle': 'Specialized Agent Fleet',
+  'help.agents.sectionSubtitle':
+    'All specialized agents share the same Agent Core execution loop and SandboxGuard security model.',
+  'help.agents.status.sandboxReady': 'Sandbox Ready',
+  'help.agents.status.planned': 'Planned',
+  'help.agents.coding.name': 'Coding Agent',
+  'help.agents.coding.role':
+    'Inspects repositories, proposes structured edits, previews diffs, and runs build/test commands behind explicit approval gates.',
+  'help.agents.coding.tools': 'read_file · write_file · run_shell',
+  'help.agents.workspace.name': 'Workspace Agent',
+  'help.agents.workspace.role':
+    'Scans project trees, audits directory structure, searches files, and performs guarded workspace hygiene operations.',
+  'help.agents.workspace.tools': 'list_dir · read_file · search_files',
+  'help.agents.research.name': 'Research Agent',
+  'help.agents.research.role':
+    'Synthesizes technical briefs, compares architectural options, and generates structured Markdown specifications.',
+  'help.agents.research.tools': 'read_file · summarize · write_report',
+  'help.agents.knowledge.name': 'Knowledge / RAG Agent',
+  'help.agents.knowledge.role':
+    'Indexes local document collections into chunks and answers domain questions with exact source citations.',
+  'help.agents.knowledge.tools': 'rag_index · rag_search · cite_chunks',
+  'help.agents.qa.name': 'QA / Tester Agent',
+  'help.agents.qa.role':
+    'Executes automated unit and Playwright E2E suites, verifies acceptance criteria, and compiles UAT reports.',
+  'help.agents.qa.tools': 'run_tests · verify_uat · report_diff',
+
+  'help.tech.sectionTitle': 'Core Platform Technologies',
+  'help.tech.sectionSubtitle':
+    'High-level overview of the modular monolith architecture powering BavaNexus Desktop.',
+  'help.tech.agentCore.title': 'Agent Core & Tool System',
+  'help.tech.agentCore.desc':
+    'Deterministic execution loop handling task intake, typed tool schemas, step limits, cancellation, and structured action telemetry.',
+  'help.tech.sandboxGuard.title': 'SandboxGuard & Approval Gate',
+  'help.tech.sandboxGuard.desc':
+    'Canonical path sandboxing combined with risk-classified tool execution (read-only, write, exec) and mandatory operator approvals.',
+  'help.tech.providerGateway.title': 'Model Provider Gateway',
+  'help.tech.providerGateway.desc':
+    'Unified routing across Sandbox Mode, OpenAI, Gemini, Claude, and local OpenAI-compatible servers with encrypted safeStorage keys.',
+  'help.tech.localRag.title': 'Local Knowledge & RAG',
+  'help.tech.localRag.desc':
+    'In-process document ingestion, chunking, embeddings, and local semantic retrieval without requiring an external Python runtime.',
+  'help.tech.orchestrator.title': 'Multi-Agent Orchestrator',
+  'help.tech.orchestrator.desc':
+    'Coordinated sequential and parallel pipelines with explicit JSON/Markdown artifact handoffs between specialized agents.',
+
+  'help.blueprint.phasesTitle': 'Delivery Lifecycle (Phase 0 → Phase 8)',
+  'help.blueprint.phasesSubtitle': 'Spec-Driven Development milestones tracked directly in this repository',
+  'help.blueprint.group.governance': 'Governance & Plan',
+  'help.blueprint.group.architecture': 'Architecture & Design',
+  'help.blueprint.group.specs': 'Specs & QA Reports',
+  'help.blueprint.sourceBadge': 'Source Doc · EN'
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -38,12 +38,41 @@ test.describe('BavaNexus Desktop — Phase 2 E2E Smoke Suite', () => {
       expect(securityCheck.hasProcess).toBe(false);
       expect(securityCheck.hasBavaNexusBridge).toBe(true);
 
-      // 2. Navigate through all 6 Activity Bar views
-      const views = ['dashboard', 'workspace', 'orchestrator', 'knowledge', 'providers', 'settings'] as const;
+      // 2. Navigate through all 7 Activity Bar views (including Help & Docs)
+      const views = [
+        'dashboard',
+        'workspace',
+        'orchestrator',
+        'knowledge',
+        'providers',
+        'help',
+        'settings'
+      ] as const;
       for (const view of views) {
         await page.getByTestId(`nav-${view}`).click();
         await expect(page.getByTestId(`view-${view}`)).toBeVisible();
       }
+
+      // 2b. Verify Help & Docs 3-tab experience (FAQ search, Agents & Tech, Project Blueprint)
+      await page.getByTestId('nav-help').click();
+      await expect(page.getByTestId('help-panel-faq')).toBeVisible();
+      await page.getByTestId('help-faq-search').fill('SandboxGuard');
+      await expect(page.getByText('How does SandboxGuard protect my local filesystem?')).toBeVisible();
+      await page.getByTestId('help-faq-search').fill('');
+
+      await page.getByTestId('help-tab-agents').click();
+      await expect(page.getByTestId('help-panel-agents')).toBeVisible();
+      await expect(page.getByText('Specialized Agent Fleet')).toBeVisible();
+
+      await page.getByTestId('help-tab-blueprint').click();
+      await expect(page.getByTestId('help-panel-blueprint')).toBeVisible();
+      await expect(page.getByTestId('markdown-viewer')).toBeVisible();
+      await page.getByTestId('blueprint-doc-agents').click();
+      await expect(page.getByTestId('markdown-viewer')).toContainText('Spec-Driven Development');
+
+      // Return to Settings for theme & locale checks
+      await page.getByTestId('nav-settings').click();
+      await expect(page.getByTestId('view-settings')).toBeVisible();
 
       // 3. Switch all 3 themes in Settings and confirm body background updates
       await page.getByTestId('theme-preset-deep-indigo').click();

@@ -62,6 +62,20 @@ Each phase delivers a concrete, verifiable vertical slice with automated tests a
 
 ---
 
+## Phase 3.5 — Built-in Help & Docs Center (`v0.2.1`)
+**Goal:** Introduce an extensible, in-app **Help & Docs** foundation (`FAQ · Agents & Tech · Project Blueprint`) triggered by the post-Phase 3 product & architecture audit (Auditor finding & Architect decision).
+
+- **Deliverables:**
+  - 7th Activity Bar view (**Help & Docs**, `?` icon above Settings, shortcut `7`) with 3 structured tabs:
+    - **FAQ:** Live search/filter, bilingual (`EN` / `CS`) accordion covering Sandbox Mode, `Approve / Deny` guardrails, agent controls, and keyboard shortcuts
+    - **Agents & Tech:** Concise cards for all 5 specialized agent roles (with live/planned status badges) and core platform technologies
+    - **Project Blueprint:** Visual Phase 0 → Phase 8 progress bar and built-in read-only Markdown viewer rendering real repository engineering docs (`README.md`, `ROADMAP.md`, `AGENTS.md`, `OVERVIEW.md`, ADRs, specs, and UAT reports)
+  - Incremental documentation rule: every subsequent phase (Phases 4–8) updates the corresponding Help & Docs sections as part of its Definition of Done
+- **Definition of Done:**
+  - Help & Docs renders cleanly across all 3 themes and both languages (`EN` / `CS`), passes unit & Playwright E2E tests, and bundles project Markdown docs safely with zero runtime filesystem exposure.
+
+---
+
 ## Phase 4 — Model Provider Gateway (`v0.3.0`)
 **Goal:** Connect real cloud and local LLMs behind a unified, secure gateway.
 
@@ -76,6 +90,7 @@ Each phase delivers a concrete, verifiable vertical slice with automated tests a
   - Strict policy preventing silent fallback from Sandbox/local to paid providers
 - **Definition of Done:**
   - Seamless switching between Sandbox Mode and live providers with verified connection tests and secret-free logs.
+  - Built-in **Help & Docs** updated with Model Provider Gateway & local Ollama setup guidance.
 
 ---
 
@@ -92,6 +107,7 @@ Each phase delivers a concrete, verifiable vertical slice with automated tests a
   - Dynamic Content Canvas automatically adapting to the active agent type
 - **Definition of Done:**
   - Multiple specialized agents execute real tasks concurrently in separate workspaces without file conflicts.
+  - Built-in **Help & Docs** updated with live documentation for Coding, Workspace, and Research agents.
 
 ---
 
@@ -104,6 +120,7 @@ Each phase delivers a concrete, verifiable vertical slice with automated tests a
   - **Knowledge Agent** and reusable `rag_search` tool available to other agents
 - **Definition of Done:**
   - User can index local documents, query them semantically, and have agents cite exact source chunks in responses.
+  - Built-in **Help & Docs** updated with Local RAG & Knowledge Agent usage guidance.
 
 ---
 
@@ -115,6 +132,7 @@ Each phase delivers a concrete, verifiable vertical slice with automated tests a
   - **Multi-Agent Orchestrator** UI view with live stage status (`Queued`, `Running`, `Completed`, `Failed`) and JSON/Markdown artifact handoff preview (e.g., *Research Agent → Coding Agent → QA Agent*)
 - **Definition of Done:**
   - End-to-end multi-agent pipeline executes reliably in both Sandbox Mode and Live Provider Mode with full trace logs.
+  - Built-in **Help & Docs** updated with Multi-Agent Orchestrator workflow and artifact handoff guidance.
 
 ---
 
@@ -128,3 +146,4 @@ Each phase delivers a concrete, verifiable vertical slice with automated tests a
   - Windows installer / portable `.exe` packaged via `electron-builder` with `design/assets/app-icon.png`
 - **Definition of Done:**
   - Clean `v1.0.0` Windows `.exe` installs and runs on a fresh machine with zero external setup, passes all Playwright & UAT checks, and is published to GitHub Releases.
+  - Built-in **Help & Docs** finalized with QA Agent documentation and full EN/CS review.
