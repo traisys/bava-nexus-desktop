@@ -147,6 +147,7 @@ export interface ProvidersAPI {
   update: (input: ProviderConfigUpdateInput) => Promise<ProviderConfigView>;
   clearKey: (providerId: ProviderId) => Promise<ProviderConfigView>;
   testConnection: (providerId: ProviderId) => Promise<ProviderConnectionResult>;
+  fetchModels: (providerId: ProviderId) => Promise<string[]>;
   getAssignments: () => Promise<AgentModelAssignment[]>;
   setAssignment: (assignment: AgentModelAssignment) => Promise<AgentModelAssignment>;
 }

@@ -260,4 +260,32 @@ describe('Phase 4 — SecretStore, ProvidersRepository & ModelProviderGateway', 
     expect(formatUsdCost(0)).toBe('$0.00');
     expect(formatUsdCost(0.25)).toBe('$0.25');
   });
+
+  it('fetches live model lists dynamically from Gemini API and filters generateContent models', async () => {
+    const db = await BavaDatabase.open(null);
+    const repo = new ProvidersRepository(db, new InMemoryTestSecretCipher());
+    repo.updateConfig({
+      providerId: 'gemini',
+      enabled: true,
+      model: 'gemini-2.5-flash',
+      apiKey: 'AIzaSyLiveModelsTestKey1234567890123'
+    });
+
+    const gateway = new ModelProviderGateway(repo, {
+      fetchFn: async () =>
+        mockJsonResponse({
+          models: [
+            { name: 'models/gemini-3.5-flash', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }
+          ]
+        })
+    });
+
+    const models = await gateway.fetchModels('gemini');
+    expect(models).toContain('gemini-3.5-flash');
+    expect(models).toContain('gemini-2.5-pro');
+    expect(models).not.toContain('text-embedding-004');
+    db.close();
+  });
 });

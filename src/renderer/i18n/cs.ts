@@ -74,6 +74,7 @@ export const cs: Record<TranslationKey, string> = {
   'workspace.runAudit': 'Spustit Sandbox audit',
   'workspace.noMessages': 'Zadejte instrukci níže nebo klikněte na Spustit Sandbox audit.',
   'workspace.noLogs': 'Zatím žádné živé logy. Spusťte agenta pro sledování telemetrie.',
+  'workspace.selectFolder': 'Vybrat složku',
 
   // Bottom Drawer
   'drawer.powershell': 'PowerShell',
@@ -137,6 +138,9 @@ export const cs: Record<TranslationKey, string> = {
   'providers.dialog.clearKey': 'Smazat uložený klíč',
   'providers.dialog.cancel': 'Zrušit',
   'providers.dialog.save': 'Uložit konfiguraci',
+  'providers.dialog.fetchModels': 'Načíst modely',
+  'providers.dialog.modelsLoaded': 'Načteno živých modelů z API',
+  'providers.dialog.filterModels': 'Filtrovat načtené modely...',
 
   // Settings View
   'settings.title': 'Nastavení platformy',
@@ -282,5 +286,6 @@ export const cs: Record<TranslationKey, string> = {
   'chat.starter.1': 'Porovnej modulární monolit a mikroslužby pro lokální Electron aplikaci',
   'chat.starter.2': 'Vysvětli, jak Electron safeStorage chrání API klíče ve Windows',
   'chat.starter.3': 'Navrhni čisté TypeScript rozhraní pro frontu úloh multi-agentního systému',
-  'chat.starter.4': 'Shrň osvědčené postupy pro chunking dokumentů v lokálním RAG'
+  'chat.starter.4': 'Shrň osvědčené postupy pro chunking dokumentů v lokálním RAG',
+  'chat.refreshModels': 'Načíst živé modely z API poskytovatele'
 };

@@ -102,6 +102,8 @@ export function GeneralChatView(): ReactElement {
   const [sending, setSending] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [liveModelMap, setLiveModelMap] = useState<Partial<Record<ProviderId, string[]>>>({});
+  const [loadingModels, setLoadingModels] = useState<boolean>(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeProviderConfig = useMemo(
@@ -111,17 +113,20 @@ export function GeneralChatView(): ReactElement {
 
   const modelChoices = useMemo(() => {
     const set = new Set<string>();
+    if (selectedModel) {
+      set.add(selectedModel);
+    }
     if (activeProviderConfig?.model) {
       set.add(activeProviderConfig.model);
+    }
+    for (const m of liveModelMap[selectedProviderId] ?? []) {
+      set.add(m);
     }
     for (const m of activeProviderConfig?.availableModels ?? []) {
       set.add(m);
     }
-    if (selectedModel) {
-      set.add(selectedModel);
-    }
     return Array.from(set);
-  }, [activeProviderConfig, selectedModel]);
+  }, [activeProviderConfig, liveModelMap, selectedModel, selectedProviderId]);
 
   const activeSession = useMemo(
     () => sessions.find((s) => s.id === activeSessionId) ?? sessions[0] ?? null,
@@ -252,6 +257,26 @@ export function GeneralChatView(): ReactElement {
       setSelectedModel(cfg.model);
     }
     setErrorMsg(null);
+  };
+
+  const handleRefreshChatModels = async (): Promise<void> => {
+    const api = window.bavaNexus?.providers;
+    if (!api || selectedProviderId === 'sandbox') {
+      return;
+    }
+    setLoadingModels(true);
+    setErrorMsg(null);
+    try {
+      const fetched = await api.fetchModels(selectedProviderId);
+      setLiveModelMap((prev) => ({ ...prev, [selectedProviderId]: fetched }));
+      if (fetched.length > 0 && !fetched.includes(selectedModel)) {
+        setSelectedModel(fetched[0]);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingModels(false);
+    }
   };
 
   const handleSend = async (overrideText?: string): Promise<void> => {
@@ -831,6 +856,32 @@ export function GeneralChatView(): ReactElement {
                   </MenuItem>
                 ))}
               </Select>
+
+              {selectedProviderId !== 'sandbox' && (
+                <Tooltip title={t('chat.refreshModels')}>
+                  <span>
+                    <IconButton
+                      size="small"
+                      data-testid="chat-refresh-models"
+                      disabled={loadingModels}
+                      onClick={() => void handleRefreshChatModels()}
+                      sx={{
+                        border: 1,
+                        borderColor: 'border.subtle',
+                        borderRadius: `${theme.custom.radii.sm}px`,
+                        width: 32,
+                        height: 32
+                      }}
+                    >
+                      {loadingModels ? (
+                        <CircularProgress size={14} />
+                      ) : (
+                        <RefreshRoundedIcon sx={{ fontSize: 16 }} />
+                      )}
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              )}
             </Stack>
 
             <Typography variant="caption" color="text.secondary">

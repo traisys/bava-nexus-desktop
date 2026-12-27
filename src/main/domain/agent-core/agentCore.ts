@@ -82,6 +82,12 @@ export class AgentCore {
     this.emitState();
   }
 
+  setWorkspaceRoot(workspaceRoot: string): void {
+    this.config.workspaceRoot = workspaceRoot;
+    this.emitLog('INFO', 'workspace.manager', `Mounted workspace root: ${workspaceRoot}`);
+    this.emitState();
+  }
+
   getSnapshot(): AgentSnapshot {
     return {
       id: this.config.id,

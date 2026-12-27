@@ -149,6 +149,13 @@ export class AgentManager {
     return core.getSnapshot();
   }
 
+  setAgentWorkspaceRoot(agentId: string, directoryPath: string): AgentSnapshot {
+    const core = this.requireAgent(agentId);
+    const resolved = this.workspaceManager.setWorkspaceRoot(agentId, directoryPath);
+    core.setWorkspaceRoot(resolved);
+    return core.getSnapshot();
+  }
+
   async waitForAgent(agentId: string): Promise<AgentSnapshot> {
     const core = this.requireAgent(agentId);
     return core.waitForCompletion();

@@ -106,6 +106,37 @@ export async function runGeminiChat(
   };
 }
 
+export async function fetchGeminiModels(
+  ctx: AdapterCallContext,
+  signal: AbortSignal
+): Promise<string[]> {
+  const url = `${ctx.baseUrl}/models?pageSize=100`;
+  const response = await ctx.fetchFn(url, {
+    method: 'GET',
+    headers: ctx.apiKey ? { 'x-goog-api-key': ctx.apiKey } : {},
+    signal
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gemini API returned HTTP ${response.status} while listing models`);
+  }
+
+  const data = (await response.json().catch(() => ({}))) as {
+    models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+  };
+
+  const models = (data.models ?? [])
+    .filter((m) => {
+      if (typeof m.name !== 'string') return false;
+      const methods = m.supportedGenerationMethods;
+      return !methods || methods.includes('generateContent');
+    })
+    .map((m) => (m.name as string).replace(/^models\//, ''))
+    .filter((name) => name.length > 0);
+
+  return Array.from(new Set(models)).sort((a, b) => b.localeCompare(a));
+}
+
 export async function testGeminiConnection(
   ctx: AdapterCallContext,
   signal: AbortSignal

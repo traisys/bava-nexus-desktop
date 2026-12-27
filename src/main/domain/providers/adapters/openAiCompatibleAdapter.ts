@@ -101,6 +101,32 @@ export async function runOpenAiCompatibleChat(
   };
 }
 
+export async function fetchOpenAiCompatibleModels(
+  ctx: AdapterCallContext,
+  signal: AbortSignal
+): Promise<string[]> {
+  const url = `${ctx.baseUrl}/models`;
+  const response = await ctx.fetchFn(url, {
+    method: 'GET',
+    headers: buildHeaders(ctx),
+    signal
+  });
+
+  if (!response.ok) {
+    throw new Error(`Endpoint returned HTTP ${response.status} while listing models`);
+  }
+
+  const data = (await response.json().catch(() => ({}))) as {
+    data?: Array<{ id?: string }>;
+  };
+
+  const models = (data.data ?? [])
+    .map((m) => m.id)
+    .filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+
+  return Array.from(new Set(models)).sort();
+}
+
 export async function testOpenAiCompatibleConnection(
   ctx: AdapterCallContext,
   signal: AbortSignal

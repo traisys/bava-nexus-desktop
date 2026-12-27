@@ -6,10 +6,21 @@ import type {
 } from '@shared/providerTypes';
 import { redactSecrets } from '../security/sandboxGuard';
 import { ProvidersRepository } from '../../storage/providersRepo';
-import { runAnthropicChat, runAnthropicStep, testAnthropicConnection } from './adapters/anthropicAdapter';
-import { runGeminiChat, runGeminiStep, testGeminiConnection } from './adapters/geminiAdapter';
+import {
+  fetchAnthropicModels,
+  runAnthropicChat,
+  runAnthropicStep,
+  testAnthropicConnection
+} from './adapters/anthropicAdapter';
+import {
+  fetchGeminiModels,
+  runGeminiChat,
+  runGeminiStep,
+  testGeminiConnection
+} from './adapters/geminiAdapter';
 import type { AdapterCallContext, FetchLike } from './adapters/httpClient';
 import {
+  fetchOpenAiCompatibleModels,
   runOpenAiCompatibleChat,
   runOpenAiCompatibleStep,
   testOpenAiCompatibleConnection
@@ -220,6 +231,52 @@ export class ModelProviderGateway implements ModelProvider {
         `${config.name} chat failed (no silent fallback): ${msg}`,
         config.id
       );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async fetchModels(providerId: ProviderId): Promise<string[]> {
+    const config = this.repo.getConfig(providerId);
+    if (providerId === 'sandbox') {
+      return [...config.availableModels];
+    }
+
+    const apiKey = this.repo.getDecryptedApiKey(providerId);
+    if (config.requiresApiKey && !apiKey) {
+      throw new ProviderGatewayError(
+        `Missing API key for ${config.name}. Save an encrypted key before loading live models.`,
+        providerId
+      );
+    }
+
+    if (!config.baseUrl) {
+      throw new ProviderGatewayError(`Missing endpoint URL for ${config.name}.`, providerId);
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.healthCheckTimeoutMs);
+
+    const ctx: AdapterCallContext = {
+      baseUrl: config.baseUrl,
+      model: config.model,
+      apiKey,
+      providerId: config.id,
+      fetchFn: this.fetchFn
+    };
+
+    try {
+      const models =
+        config.id === 'gemini'
+          ? await fetchGeminiModels(ctx, controller.signal)
+          : config.id === 'claude'
+            ? await fetchAnthropicModels(ctx, controller.signal)
+            : await fetchOpenAiCompatibleModels(ctx, controller.signal);
+
+      return models.length > 0 ? models : [...config.availableModels];
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new ProviderGatewayError(`Failed to fetch models for ${config.name}: ${msg}`, providerId);
     } finally {
       clearTimeout(timer);
     }

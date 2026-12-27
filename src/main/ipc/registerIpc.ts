@@ -1,4 +1,4 @@
-import { app, ipcMain } from 'electron';
+import { app, dialog, ipcMain } from 'electron';
 import type {
   AgentLogEntry,
   AgentSnapshot,
@@ -104,6 +104,21 @@ export function registerIpcHandlers(
     }
   );
 
+  ipcMain.handle(
+    IPC_CHANNELS.AGENTS_SELECT_WORKSPACE,
+    async (_event, agentId: unknown): Promise<AgentSnapshot | null> => {
+      const validId = assertNonEmptyString(agentId, 'agentId');
+      const result = await dialog.showOpenDialog({
+        title: 'Select Workspace Folder',
+        properties: ['openDirectory', 'createDirectory']
+      });
+      if (result.canceled || result.filePaths.length === 0) {
+        return null;
+      }
+      return agentManager.setAgentWorkspaceRoot(validId, result.filePaths[0]);
+    }
+  );
+
   ipcMain.handle(IPC_CHANNELS.PROVIDERS_LIST, (): ProviderConfigView[] => {
     return providerGateway.listConfigs();
   });
@@ -132,6 +147,16 @@ export function registerIpcHandlers(
         throw new Error(`Invalid provider id: ${String(providerId)}`);
       }
       return providerGateway.testConnection(providerId);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.PROVIDERS_FETCH_MODELS,
+    (_event, providerId: unknown): Promise<string[]> => {
+      if (!isProviderId(providerId)) {
+        throw new Error(`Invalid provider id: ${String(providerId)}`);
+      }
+      return providerGateway.fetchModels(providerId);
     }
   );
 

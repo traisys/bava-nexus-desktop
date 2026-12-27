@@ -1,14 +1,32 @@
 import type { ReactElement } from 'react';
 import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
-import { Box, ButtonBase, Chip, Stack, Typography } from '@mui/material';
+import { Box, ButtonBase, Chip, Stack, Tooltip, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useI18n } from '../i18n/I18nProvider';
+import { useAppState } from '../state/AppStateProvider';
 import { BrandLogo } from './BrandLogo';
+
+function getFolderDisplayName(fullPath: string | undefined): string {
+  if (!fullPath) {
+    return 'workspace';
+  }
+  const normalized = fullPath.replace(/\\/g, '/').replace(/\/+$/, '');
+  const parts = normalized.split('/');
+  return parts[parts.length - 1] || normalized;
+}
 
 export function TopBar(): ReactElement {
   const theme = useTheme();
   const { locale, setLocale, t } = useI18n();
+  const { agents } = useAppState();
+  const primaryAgent = agents.find((a) => a.id === 'coding') ?? agents[0];
+  const folderName = getFolderDisplayName(primaryAgent?.workspaceRoot);
+
+  const handlePickWorkspace = async (): Promise<void> => {
+    const agentId = primaryAgent?.id ?? 'coding';
+    await window.bavaNexus?.agents.selectWorkspace(agentId);
+  };
 
   return (
     <Box
@@ -51,29 +69,36 @@ export function TopBar(): ReactElement {
           }}
         />
 
-        <Box
-          sx={{
-            px: 1.25,
-            py: 0.45,
-            borderRadius: `${theme.custom.radii.md}px`,
-            bgcolor: 'background.paper',
-            border: 1,
-            borderColor: 'border.subtle',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.75,
-            WebkitAppRegion: 'no-drag'
-          }}
-        >
-          <FolderOpenOutlinedIcon sx={{ fontSize: 15, color: 'primary.main' }} />
-          <Typography
-            variant="caption"
-            sx={{ fontFamily: theme.custom.fontMono, color: 'text.primary' }}
+        <Tooltip title={primaryAgent?.workspaceRoot ?? t('workspace.selectFolder')}>
+          <ButtonBase
+            data-testid="topbar-workspace-picker"
+            onClick={() => void handlePickWorkspace()}
+            sx={{
+              px: 1.25,
+              py: 0.45,
+              borderRadius: `${theme.custom.radii.md}px`,
+              bgcolor: 'background.paper',
+              border: 1,
+              borderColor: 'border.subtle',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.75,
+              WebkitAppRegion: 'no-drag',
+              '&:hover': {
+                borderColor: 'primary.main'
+              }
+            }}
           >
-            project_alpha
-          </Typography>
-          <KeyboardArrowDownIcon sx={{ fontSize: 15, color: 'text.secondary' }} />
-        </Box>
+            <FolderOpenOutlinedIcon sx={{ fontSize: 15, color: 'primary.main' }} />
+            <Typography
+              variant="caption"
+              sx={{ fontFamily: theme.custom.fontMono, color: 'text.primary' }}
+            >
+              {folderName}
+            </Typography>
+            <KeyboardArrowDownIcon sx={{ fontSize: 15, color: 'text.secondary' }} />
+          </ButtonBase>
+        </Tooltip>
       </Stack>
 
       <Stack

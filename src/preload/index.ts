@@ -49,6 +49,8 @@ const bavaNexusApi: BavaNexusAPI = {
     clearLogs: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.AGENTS_CLEAR_LOGS),
     listFiles: (agentId: string): Promise<WorkspaceFileEntry[]> =>
       ipcRenderer.invoke(IPC_CHANNELS.AGENTS_LIST_FILES, agentId),
+    selectWorkspace: (agentId: string): Promise<AgentSnapshot | null> =>
+      ipcRenderer.invoke(IPC_CHANNELS.AGENTS_SELECT_WORKSPACE, agentId),
     onStateChanged: (listener: (snapshot: AgentSnapshot) => void): (() => void) => {
       const handler = (_event: IpcRendererEvent, snapshot: AgentSnapshot): void => {
         listener(snapshot);
@@ -76,6 +78,8 @@ const bavaNexusApi: BavaNexusAPI = {
       ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_CLEAR_KEY, providerId),
     testConnection: (providerId: ProviderId): Promise<ProviderConnectionResult> =>
       ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_TEST_CONNECTION, providerId),
+    fetchModels: (providerId: ProviderId): Promise<string[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_FETCH_MODELS, providerId),
     getAssignments: (): Promise<AgentModelAssignment[]> =>
       ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_GET_ASSIGNMENTS),
     setAssignment: (assignment: AgentModelAssignment): Promise<AgentModelAssignment> =>

@@ -625,9 +625,34 @@ export function AgentWorkspaceView(): ReactElement {
           </Box>
 
           <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-            <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ mb: 0.75 }}>
-              {t('workspace.projectFiles')}
-            </Typography>
+            <Stack
+              direction="row"
+              justifyContent="space-between"
+              alignItems="center"
+              sx={{ mb: 0.75 }}
+            >
+              <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                {t('workspace.projectFiles')}
+              </Typography>
+              <Button
+                size="small"
+                variant="text"
+                data-testid="workspace-select-folder-btn"
+                onClick={() => {
+                  if (!activeAgent) return;
+                  void window.bavaNexus?.agents.selectWorkspace(activeAgent.id).then((updated) => {
+                    if (updated) {
+                      void window.bavaNexus?.agents
+                        .listFiles(activeAgent.id)
+                        .then((files) => setWorkspaceFiles(files));
+                    }
+                  });
+                }}
+                sx={{ minWidth: 0, px: 0.75, py: 0.15, fontSize: '0.68rem' }}
+              >
+                {t('workspace.selectFolder')}
+              </Button>
+            </Stack>
             <Stack spacing={0.25} sx={{ overflow: 'auto', flex: 1 }}>
               {workspaceFiles.map((file) => {
                 const active = selectedFile === file.relativePath;

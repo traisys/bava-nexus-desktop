@@ -72,6 +72,7 @@ export const en = {
   'workspace.runAudit': 'Run Sandbox Audit',
   'workspace.noMessages': 'Send an instruction below or click Run Sandbox Audit to start this agent.',
   'workspace.noLogs': 'No live agent logs yet. Run an agent to stream redacted telemetry.',
+  'workspace.selectFolder': 'Open Folder',
 
   // Bottom Drawer
   'drawer.powershell': 'PowerShell',
@@ -135,6 +136,9 @@ export const en = {
   'providers.dialog.clearKey': 'Remove saved key',
   'providers.dialog.cancel': 'Cancel',
   'providers.dialog.save': 'Save Configuration',
+  'providers.dialog.fetchModels': 'Load Models',
+  'providers.dialog.modelsLoaded': 'Live models loaded from API',
+  'providers.dialog.filterModels': 'Filter loaded models...',
 
   // Settings View
   'settings.title': 'Platform Settings',
@@ -280,7 +284,8 @@ export const en = {
   'chat.starter.1': 'Compare modular monolith vs microservices for a local-first Electron app',
   'chat.starter.2': 'Explain how Electron safeStorage protects API keys on Windows',
   'chat.starter.3': 'Draft a clean TypeScript interface for a multi-agent task queue',
-  'chat.starter.4': 'Summarize best practices for local RAG document chunking'
+  'chat.starter.4': 'Summarize best practices for local RAG document chunking',
+  'chat.refreshModels': 'Fetch live models from provider API'
 } as const;
 
 export type TranslationKey = keyof typeof en;

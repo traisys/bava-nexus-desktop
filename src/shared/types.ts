@@ -62,6 +62,7 @@ export interface AgentsAPI {
   getLogs: () => Promise<AgentLogEntry[]>;
   clearLogs: () => Promise<void>;
   listFiles: (agentId: string) => Promise<WorkspaceFileEntry[]>;
+  selectWorkspace: (agentId: string) => Promise<AgentSnapshot | null>;
   onStateChanged: (listener: (snapshot: AgentSnapshot) => void) => () => void;
   onLog: (listener: (entry: AgentLogEntry) => void) => () => void;
 }

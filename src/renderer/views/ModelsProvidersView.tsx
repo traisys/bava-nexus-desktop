@@ -4,6 +4,7 @@ import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
 import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import {
@@ -85,6 +86,9 @@ export function ModelsProvidersView(): ReactElement {
   const [formApiKey, setFormApiKey] = useState<string>('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
+  const [liveModels, setLiveModels] = useState<string[]>([]);
+  const [loadingModels, setLoadingModels] = useState<boolean>(false);
+  const [modelFilter, setModelFilter] = useState<string>('');
 
   useEffect(() => {
     let active = true;
@@ -120,12 +124,36 @@ export function ModelsProvidersView(): ReactElement {
     setFormBaseUrl(provider.baseUrl);
     setFormApiKey('');
     setFormError(null);
+    setLiveModels([]);
+    setModelFilter('');
   };
 
   const closeConfigDialog = (): void => {
     setEditingProvider(null);
     setFormApiKey('');
     setFormError(null);
+    setLiveModels([]);
+    setModelFilter('');
+  };
+
+  const handleFetchModels = async (): Promise<void> => {
+    if (!editingProvider) {
+      return;
+    }
+    const api = window.bavaNexus?.providers;
+    if (!api) {
+      return;
+    }
+    setLoadingModels(true);
+    setFormError(null);
+    try {
+      const models = await api.fetchModels(editingProvider.id);
+      setLiveModels(models);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingModels(false);
+    }
   };
 
   const handleSaveConfig = async (): Promise<void> => {
@@ -564,33 +592,88 @@ export function ModelsProvidersView(): ReactElement {
                 />
 
                 <Box>
-                  <TextField
-                    size="small"
-                    fullWidth
-                    label={t('providers.dialog.model')}
-                    value={formModel}
-                    onChange={(event) => setFormModel(event.target.value)}
-                    inputProps={{ 'data-testid': 'provider-dialog-model' }}
-                  />
-                  <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
-                    {editingProvider.availableModels.map((preset) => (
-                      <Chip
-                        key={preset}
-                        size="small"
-                        label={preset}
-                        onClick={() => setFormModel(preset)}
-                        sx={{
-                          fontFamily: theme.custom.fontMono,
-                          fontSize: '0.7rem',
-                          bgcolor:
-                            formModel === preset
-                              ? alpha(theme.palette.primary.main, 0.2)
-                              : 'surface.elevated',
-                          border: 1,
-                          borderColor: formModel === preset ? 'primary.main' : 'border.subtle'
-                        }}
-                      />
-                    ))}
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <TextField
+                      size="small"
+                      fullWidth
+                      label={t('providers.dialog.model')}
+                      value={formModel}
+                      onChange={(event) => setFormModel(event.target.value)}
+                      inputProps={{ 'data-testid': 'provider-dialog-model' }}
+                    />
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      data-testid="provider-dialog-fetch-models"
+                      disabled={loadingModels}
+                      onClick={() => void handleFetchModels()}
+                      startIcon={
+                        loadingModels ? (
+                          <CircularProgress size={12} />
+                        ) : (
+                          <RefreshRoundedIcon fontSize="small" />
+                        )
+                      }
+                      sx={{ flexShrink: 0, height: 40, borderColor: 'border.subtle' }}
+                    >
+                      {t('providers.dialog.fetchModels')}
+                    </Button>
+                  </Stack>
+
+                  {liveModels.length > 8 && (
+                    <TextField
+                      size="small"
+                      fullWidth
+                      value={modelFilter}
+                      onChange={(event) => setModelFilter(event.target.value)}
+                      placeholder={t('providers.dialog.filterModels')}
+                      sx={{ mt: 1 }}
+                    />
+                  )}
+
+                  {liveModels.length > 0 && (
+                    <Typography
+                      variant="caption"
+                      color="primary.light"
+                      display="block"
+                      sx={{ mt: 0.75 }}
+                    >
+                      {t('providers.dialog.modelsLoaded')}: {liveModels.length}
+                    </Typography>
+                  )}
+
+                  <Stack
+                    direction="row"
+                    spacing={0.75}
+                    flexWrap="wrap"
+                    useFlexGap
+                    sx={{ mt: 1, maxHeight: 140, overflowY: 'auto' }}
+                  >
+                    {(liveModels.length > 0 ? liveModels : editingProvider.availableModels)
+                      .filter(
+                        (m) =>
+                          !modelFilter.trim() ||
+                          m.toLowerCase().includes(modelFilter.trim().toLowerCase())
+                      )
+                      .slice(0, 60)
+                      .map((preset) => (
+                        <Chip
+                          key={preset}
+                          size="small"
+                          label={preset}
+                          onClick={() => setFormModel(preset)}
+                          sx={{
+                            fontFamily: theme.custom.fontMono,
+                            fontSize: '0.7rem',
+                            bgcolor:
+                              formModel === preset
+                                ? alpha(theme.palette.primary.main, 0.2)
+                                : 'surface.elevated',
+                            border: 1,
+                            borderColor: formModel === preset ? 'primary.main' : 'border.subtle'
+                          }}
+                        />
+                      ))}
                   </Stack>
                 </Box>
 

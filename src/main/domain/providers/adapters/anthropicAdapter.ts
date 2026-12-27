@@ -101,6 +101,35 @@ export async function runAnthropicChat(
   };
 }
 
+export async function fetchAnthropicModels(
+  ctx: AdapterCallContext,
+  signal: AbortSignal
+): Promise<string[]> {
+  const url = `${ctx.baseUrl}/models`;
+  const response = await ctx.fetchFn(url, {
+    method: 'GET',
+    headers: {
+      'anthropic-version': '2023-06-01',
+      ...(ctx.apiKey ? { 'x-api-key': ctx.apiKey } : {})
+    },
+    signal
+  });
+
+  if (!response.ok) {
+    throw new Error(`Anthropic API returned HTTP ${response.status} while listing models`);
+  }
+
+  const data = (await response.json().catch(() => ({}))) as {
+    data?: Array<{ id?: string }>;
+  };
+
+  const models = (data.data ?? [])
+    .map((m) => m.id)
+    .filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+
+  return Array.from(new Set(models)).sort();
+}
+
 export async function testAnthropicConnection(
   ctx: AdapterCallContext,
   signal: AbortSignal
