@@ -75,6 +75,11 @@ export const cs: Record<TranslationKey, string> = {
   'workspace.noMessages': 'Zadejte instrukci níže nebo klikněte na Spustit Sandbox audit.',
   'workspace.noLogs': 'Zatím žádné živé logy. Spusťte agenta pro sledování telemetrie.',
   'workspace.selectFolder': 'Vybrat složku',
+  'workspace.emptyFolder': 'Složka je prázdná. Zadejte Coding Agentovi vytvoření souborů.',
+  'workspace.emptyFolderTitle': 'Prázdná pracovní složka',
+  'workspace.emptyFolderDesc':
+    'Vyberte poskytovatele a úroveň přístupu v pravém panelu a zadejte Coding Agentovi úkol pro vytvoření projektu v této složce.',
+  'workspace.saveFile': 'Uložit',
 
   // Bottom Drawer
   'drawer.powershell': 'PowerShell',
@@ -84,6 +89,7 @@ export const cs: Record<TranslationKey, string> = {
   'drawer.kill': 'Ukončit',
   'drawer.collapse': 'Sbalit',
   'drawer.expand': 'Rozbalit konzoli',
+  'drawer.shellPlaceholder': 'Zadejte PowerShell příkaz v této složce a stiskněte Enter...',
 
   // Orchestrator View
   'orchestrator.title': 'Multi-agentní orchestrátor',
@@ -164,6 +170,15 @@ export const cs: Record<TranslationKey, string> = {
   'settings.guardrail.sandbox': 'Vynutit striktní sandbox pracovního adresáře',
   'settings.guardrail.sandboxDesc':
     'Blokuje relativní přechod mimo připojený pracovní adresář agenta.',
+  'settings.permission.strict': 'Přísný (Schvalovat vše)',
+  'settings.permission.strictDesc':
+    'Automaticky povoluje čtení. Vyžaduje Schválit / Zamítnout pro každý zápis, smazání i PowerShell příkaz.',
+  'settings.permission.autoEdit': 'Auto-Edit (Doporučeno)',
+  'settings.permission.autoEditDesc':
+    'Automaticky povoluje čtení a zápis souborů v připojené složce. Mazání a PowerShell stále vyžadují schválení.',
+  'settings.permission.fullAuto': 'Plný automat (V rámci složky)',
+  'settings.permission.fullAutoDesc':
+    'Automaticky povoluje úpravy souborů i PowerShell příkazy uvnitř složky. Hranice SandboxGuard zůstávají aktivní.',
 
   // Help & Docs View (Phase 3.5)
   'help.title': 'Nápověda a dokumentace',

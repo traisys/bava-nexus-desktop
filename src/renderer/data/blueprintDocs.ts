@@ -13,6 +13,7 @@ import specPhase3Md from '@repo/docs/specs/PHASE_3_AGENT_CORE.md?raw';
 import specPhase35Md from '@repo/docs/specs/PHASE_3_5_HELP_DOCS.md?raw';
 import specPhase4Md from '@repo/docs/specs/PHASE_4_MODEL_PROVIDER_GATEWAY.md?raw';
 import specPhase45Md from '@repo/docs/specs/PHASE_4_5_GENERAL_CHAT.md?raw';
+import specPhase5Md from '@repo/docs/specs/PHASE_5_SPECIALIZED_AGENTS_TOOLS.md?raw';
 
 export type BlueprintDocGroup = 'governance' | 'architecture' | 'specs';
 
@@ -42,7 +43,7 @@ export const BLUEPRINT_PHASES: readonly BlueprintPhase[] = [
   { id: 'phase-3-5', code: 'P3.5', version: 'v0.2.1', title: 'Help & Docs', status: 'done' },
   { id: 'phase-4', code: 'P4', version: 'v0.3.0', title: 'Providers', status: 'done' },
   { id: 'phase-4-5', code: 'P4.5', version: 'v0.3.1', title: 'AI Chat', status: 'done' },
-  { id: 'phase-5', code: 'P5', version: 'v0.4.0', title: 'Tools & Agents', status: 'planned' },
+  { id: 'phase-5', code: 'P5', version: 'v0.4.0', title: 'Tools & Agents', status: 'current' },
   { id: 'phase-6', code: 'P6', version: 'v0.5.0', title: 'Local RAG', status: 'planned' },
   { id: 'phase-7', code: 'P7', version: 'v0.6.0', title: 'Orchestrator', status: 'planned' },
   { id: 'phase-8', code: 'P8', version: 'v1.0.0', title: 'QA & Release', status: 'planned' }
@@ -90,6 +91,13 @@ export const BLUEPRINT_DOCS: readonly BlueprintDocEntry[] = [
     path: 'design/design.md',
     group: 'architecture',
     content: designMd
+  },
+  {
+    id: 'spec-phase-5',
+    title: 'Phase 5 Spec — Specialized Agents & Tools',
+    path: 'docs/specs/PHASE_5_SPECIALIZED_AGENTS_TOOLS.md',
+    group: 'specs',
+    content: specPhase5Md
   },
   {
     id: 'spec-phase-4-5',

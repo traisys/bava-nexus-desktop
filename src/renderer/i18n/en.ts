@@ -73,6 +73,11 @@ export const en = {
   'workspace.noMessages': 'Send an instruction below or click Run Sandbox Audit to start this agent.',
   'workspace.noLogs': 'No live agent logs yet. Run an agent to stream redacted telemetry.',
   'workspace.selectFolder': 'Open Folder',
+  'workspace.emptyFolder': 'Folder is empty. Ask Coding Agent to create files here.',
+  'workspace.emptyFolderTitle': 'Empty Workspace Folder',
+  'workspace.emptyFolderDesc':
+    'Select a provider and access mode in the chat panel on the right, then ask Coding Agent to create your project files here.',
+  'workspace.saveFile': 'Save',
 
   // Bottom Drawer
   'drawer.powershell': 'PowerShell',
@@ -82,6 +87,7 @@ export const en = {
   'drawer.kill': 'Kill',
   'drawer.collapse': 'Collapse',
   'drawer.expand': 'Expand Console',
+  'drawer.shellPlaceholder': 'Type a PowerShell command inside this workspace and press Enter...',
 
   // Orchestrator View
   'orchestrator.title': 'Multi-Agent Orchestrator',
@@ -162,6 +168,15 @@ export const en = {
   'settings.guardrail.sandbox': 'Enforce strict workspace directory sandboxing',
   'settings.guardrail.sandboxDesc':
     'Blocks relative path traversal outside the mounted workspace directory.',
+  'settings.permission.strict': 'Strict (Ask Every Write)',
+  'settings.permission.strictDesc':
+    'Auto-approves reading files. Requires Approve / Deny before every file edit, delete, or shell command.',
+  'settings.permission.autoEdit': 'Auto-Edit (Recommended)',
+  'settings.permission.autoEditDesc':
+    'Auto-approves reading and writing files inside the mounted folder. Still requires Approve / Deny for delete & PowerShell.',
+  'settings.permission.fullAuto': 'Full Auto (In Workspace)',
+  'settings.permission.fullAutoDesc':
+    'Auto-approves file edits and PowerShell commands inside the mounted folder. SandboxGuard path boundary stays enforced.',
 
   // Help & Docs View (Phase 3.5)
   'help.title': 'Help & Docs',

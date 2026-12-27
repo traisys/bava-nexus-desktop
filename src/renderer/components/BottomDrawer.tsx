@@ -5,7 +5,7 @@ import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 import TerminalOutlinedIcon from '@mui/icons-material/TerminalOutlined';
-import { Box, Button, ButtonBase, Chip, Stack, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Chip, InputBase, Stack, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useI18n } from '../i18n/I18nProvider';
 import { useAppState } from '../state/AppStateProvider';
@@ -30,18 +30,51 @@ export function BottomDrawer({ activeAgentId, onCollapse }: BottomDrawerProps): 
   const { agents, agentLogs, clearAgentLogs, stopAgent } = useAppState();
   const [activeTab, setActiveTab] = useState<DrawerTab>('powershell');
   const [clearedShellCount, setClearedShellCount] = useState<number>(0);
+  const [manualShellLines, setManualShellLines] = useState<string[]>([]);
+  const [shellCmd, setShellCmd] = useState<string>('');
+  const [runningCmd, setRunningCmd] = useState<boolean>(false);
+
+  const targetAgent =
+    agents.find((a) => a.id === activeAgentId) ??
+    agents.find((a) => a.id === 'coding') ??
+    agents[0];
+  const activeCwd = targetAgent?.workspaceRoot ?? 'workspace';
 
   const shellLines = useMemo(() => {
     const collected: string[] = [];
     for (const agent of agents) {
       for (const msg of agent.messages) {
-        if (msg.toolCall?.toolName === 'run_shell' && msg.toolCall.status === 'approved') {
+        if (
+          msg.toolCall?.toolName === 'run_shell' &&
+          (msg.toolCall.status === 'approved' || msg.toolCall.status === 'executed')
+        ) {
           collected.push(...msg.text.split(/\r?\n/));
         }
       }
     }
-    return collected.slice(clearedShellCount);
-  }, [agents, clearedShellCount]);
+    return [...collected.slice(clearedShellCount), ...manualShellLines];
+  }, [agents, clearedShellCount, manualShellLines]);
+
+  const handleRunManualShell = async (): Promise<void> => {
+    const trimmed = shellCmd.trim();
+    if (!trimmed || !targetAgent || runningCmd) {
+      return;
+    }
+    setShellCmd('');
+    setRunningCmd(true);
+    try {
+      const api = window.bavaNexus?.agents;
+      if (api) {
+        const res = await api.runTerminal(targetAgent.id, trimmed);
+        setManualShellLines((prev) => [...prev, ...res.output.split(/\r?\n/)]);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setManualShellLines((prev) => [...prev, `ERROR: ${msg}`]);
+    } finally {
+      setRunningCmd(false);
+    }
+  };
 
   const formattedLogs = useMemo(
     () =>
@@ -56,7 +89,8 @@ export function BottomDrawer({ activeAgentId, onCollapse }: BottomDrawerProps): 
     if (activeTab === 'logs') {
       void clearAgentLogs();
     } else if (activeTab === 'powershell') {
-      setClearedShellCount((prev) => prev + shellLines.length);
+      setClearedShellCount((prev) => prev + shellLines.length - manualShellLines.length);
+      setManualShellLines([]);
     }
   };
 
@@ -223,9 +257,10 @@ export function BottomDrawer({ activeAgentId, onCollapse }: BottomDrawerProps): 
         {activeLines.length === 0 ? (
           <Typography
             variant="caption"
+            data-testid="drawer-shell-prompt"
             sx={{ fontFamily: theme.custom.fontMono, color: 'text.disabled' }}
           >
-            {activeTab === 'logs' ? t('workspace.noLogs') : 'PS C:\\BavaNexus\\project_alpha> _'}
+            {activeTab === 'logs' ? t('workspace.noLogs') : `PS ${activeCwd}> _`}
           </Typography>
         ) : (
           activeLines.map((line, idx) => {
@@ -255,6 +290,52 @@ export function BottomDrawer({ activeAgentId, onCollapse }: BottomDrawerProps): 
           })
         )}
       </Box>
+
+      {activeTab === 'powershell' && (
+        <Box
+          sx={{
+            px: 1.5,
+            py: 0.65,
+            borderTop: 1,
+            borderColor: 'border.subtle',
+            bgcolor: 'surface.elevated',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            flexShrink: 0
+          }}
+        >
+          <Typography
+            variant="caption"
+            noWrap
+            sx={{
+              fontFamily: theme.custom.fontMono,
+              color: 'primary.light',
+              maxWidth: '45%'
+            }}
+          >
+            {`PS ${activeCwd}>`}
+          </Typography>
+          <InputBase
+            fullWidth
+            disabled={runningCmd}
+            value={shellCmd}
+            onChange={(e) => setShellCmd(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                void handleRunManualShell();
+              }
+            }}
+            placeholder={t('drawer.shellPlaceholder')}
+            inputProps={{ 'data-testid': 'drawer-shell-input' }}
+            sx={{
+              fontFamily: theme.custom.fontMono,
+              fontSize: '0.78rem',
+              color: 'text.primary'
+            }}
+          />
+        </Box>
+      )}
     </Box>
   );
 }

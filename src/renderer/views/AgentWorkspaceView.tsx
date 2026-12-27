@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactElement } from 'react';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import CodeOutlinedIcon from '@mui/icons-material/CodeOutlined';
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
+import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
@@ -16,43 +18,26 @@ import {
   Chip,
   IconButton,
   InputBase,
+  MenuItem,
   Paper,
+  Select,
   Stack,
   Typography
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import type { AgentStatus, WorkspaceFileEntry } from '@shared/agentTypes';
+import {
+  PROVIDER_CATALOG,
+  type AgentModelAssignment,
+  type ProviderConfigView,
+  type ProviderId
+} from '@shared/providerTypes';
+import type { PermissionMode } from '@shared/types';
 import { BottomDrawer } from '../components/BottomDrawer';
 import { useI18n } from '../i18n/I18nProvider';
 import type { TranslationKey } from '../i18n/en';
 import { useAppState } from '../state/AppStateProvider';
-
-const SAMPLE_CODE = [
-  "import { SandboxGuard, ToolPolicy } from '../tools/shell_exec';",
-  "import { VectorMemory, ContextWindow } from './utils';",
-  '',
-  'export interface AgentTask {',
-  '  id: string;',
-  '  workspace: string;',
-  '  instruction: string;',
-  "  toolName: 'read_file' | 'edit_file' | 'run_shell' | 'rag_query';",
-  '  args: Record<string, unknown>;',
-  '}',
-  '',
-  'export class BavaAgentCore {',
-  '  private readonly policy: ToolPolicy;',
-  '  private readonly memory: VectorMemory;',
-  '',
-  '  async dispatch(task: AgentTask): Promise<string> {',
-  '    SandboxGuard.resolveSafePath(task.workspace, ".");',
-  '    if (this.policy.requiresApproval(task.toolName)) {',
-  "      return 'awaiting_approval';",
-  '    }',
-  '    return this.memory.recordExecution(task.id);',
-  '  }',
-  '}'
-];
 
 function getAgentIcon(agentId: string): ReactElement {
   switch (agentId) {
@@ -84,6 +69,23 @@ function statusToKey(status: AgentStatus): TranslationKey {
   }
 }
 
+function buildFallbackConfigs(): ProviderConfigView[] {
+  return PROVIDER_CATALOG.map((cat) => ({
+    id: cat.id,
+    name: cat.name,
+    pricingTier: cat.pricingTier,
+    requiresApiKey: cat.requiresApiKey,
+    editableBaseUrl: cat.editableBaseUrl,
+    enabled: cat.id === 'sandbox',
+    model: cat.defaultModel,
+    availableModels: cat.availableModels,
+    baseUrl: cat.defaultBaseUrl,
+    hasApiKey: false,
+    maskedKey: null,
+    updatedAt: null
+  }));
+}
+
 export function AgentWorkspaceView(): ReactElement {
   const theme = useTheme();
   const { t } = useI18n();
@@ -99,33 +101,111 @@ export function AgentWorkspaceView(): ReactElement {
 
   const [selectedAgentId, setSelectedAgentId] = useState<string>('coding');
   const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceFileEntry[]>([]);
-  const [selectedFile, setSelectedFile] = useState<string>('src/main/domain/agent-core/agentCore.ts');
+  const [selectedFile, setSelectedFile] = useState<string>('');
+  const [fileContent, setFileContent] = useState<string>('');
+  const [savedContent, setSavedContent] = useState<string>('');
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [copiedFile, setCopiedFile] = useState<boolean>(false);
+  const [savingFile, setSavingFile] = useState<boolean>(false);
   const [draft, setDraft] = useState<string>('');
+  const [providers, setProviders] = useState<ProviderConfigView[]>(() => buildFallbackConfigs());
+  const [assignments, setAssignments] = useState<AgentModelAssignment[]>([]);
 
   const activeAgent = agents.find((a) => a.id === selectedAgentId) ?? agents[0];
+  const isDirty = selectedFile.length > 0 && fileContent !== savedContent;
 
+  // Load provider configs & assignments for inline model switcher
+  useEffect(() => {
+    const api = window.bavaNexus?.providers;
+    if (!api) return;
+    let mounted = true;
+    void Promise.all([api.list(), api.getAssignments()]).then(([loadedProvs, loadedAssigns]) => {
+      if (!mounted) return;
+      setProviders(loadedProvs);
+      setAssignments(loadedAssigns);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Load real workspace files whenever agent, mounted folder, or agent step count changes
   useEffect(() => {
     const api = window.bavaNexus;
     if (!api || !activeAgent) return;
     let mounted = true;
     void api.agents.listFiles(activeAgent.id).then((entries) => {
       if (!mounted) return;
-      const filesOnly = entries.filter((e) => e.type === 'file').slice(0, 18);
+      const filesOnly = entries.filter((e) => e.type === 'file').slice(0, 60);
       setWorkspaceFiles(filesOnly);
-      if (filesOnly.length > 0 && !filesOnly.some((f) => f.relativePath === selectedFile)) {
+      if (filesOnly.length === 0) {
+        setSelectedFile('');
+        setFileContent('');
+        setSavedContent('');
+        setFileError(null);
+      } else if (!filesOnly.some((f) => f.relativePath === selectedFile)) {
         setSelectedFile(filesOnly[0].relativePath);
       }
     });
     return () => {
       mounted = false;
     };
-  }, [activeAgent?.id]);
+  }, [activeAgent?.id, activeAgent?.workspaceRoot, activeAgent?.stepsCompleted]);
+
+  // Read selected file content from disk
+  useEffect(() => {
+    const api = window.bavaNexus?.agents;
+    if (!api || !activeAgent || !selectedFile) {
+      return;
+    }
+    let mounted = true;
+    setFileError(null);
+    void api
+      .readFile(activeAgent.id, selectedFile)
+      .then((res) => {
+        if (!mounted) return;
+        setFileContent(res.content);
+        setSavedContent(res.content);
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        setFileError(err instanceof Error ? err.message : String(err));
+        setFileContent('');
+        setSavedContent('');
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [activeAgent?.id, activeAgent?.workspaceRoot, activeAgent?.stepsCompleted, selectedFile]);
 
   const getStatusColor = (status: AgentStatus): string => {
     if (status === 'running' || status === 'completed') return theme.palette.status.active;
     if (status === 'awaiting_approval') return theme.palette.status.warning;
     if (status === 'error' || status === 'stopped') return theme.palette.status.error;
     return theme.palette.status.idle;
+  };
+
+  const handleSaveFile = async (): Promise<void> => {
+    const api = window.bavaNexus?.agents;
+    if (!api || !activeAgent || !selectedFile || !isDirty) return;
+    setSavingFile(true);
+    try {
+      await api.writeFile(activeAgent.id, selectedFile, fileContent);
+      setSavedContent(fileContent);
+    } catch (err) {
+      setFileError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingFile(false);
+    }
+  };
+
+  const handleCopyFile = async (): Promise<void> => {
+    if (!fileContent) return;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(fileContent);
+    }
+    setCopiedFile(true);
+    setTimeout(() => setCopiedFile(false), 1500);
   };
 
   const handleSend = (): void => {
@@ -140,75 +220,112 @@ export function AgentWorkspaceView(): ReactElement {
     void sendInstruction(activeAgent.id, 'Run Sandbox security audit and Playwright verification');
   };
 
+  const activeAssignment = assignments.find((a) => a.agentId === activeAgent?.id);
+  const currentProviderId: ProviderId = activeAssignment?.providerId ?? 'sandbox';
+
+  const handleInlineProviderChange = async (nextProviderId: ProviderId): Promise<void> => {
+    if (!activeAgent) return;
+    const cfg = providers.find((p) => p.id === nextProviderId);
+    const nextModel = cfg?.model ?? 'bavanexus-sandbox-v1';
+    const nextAssignment: AgentModelAssignment = {
+      agentId: activeAgent.id,
+      providerId: nextProviderId,
+      model: nextModel
+    };
+    setAssignments((prev) => {
+      const rest = prev.filter((a) => a.agentId !== activeAgent.id);
+      return [...rest, nextAssignment];
+    });
+    const api = window.bavaNexus?.providers;
+    if (api) {
+      await api.setAssignment(nextAssignment);
+    }
+  };
+
   const isBusy =
     activeAgent?.status === 'running' || activeAgent?.status === 'awaiting_approval';
 
   const renderCanvasBody = (): ReactElement => {
-    if (!activeAgent || activeAgent.id === 'coding') {
+    if (!selectedFile) {
       return (
         <Box
+          data-testid="workspace-empty-canvas"
           sx={{
             flex: 1,
-            overflow: 'auto',
-            p: 1.75,
-            fontFamily: theme.custom.fontMono,
-            fontSize: '0.79rem',
-            lineHeight: 1.7,
+            p: 3,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textAlign: 'center',
+            gap: 1.25,
             bgcolor: 'background.default'
           }}
         >
-          {SAMPLE_CODE.map((line, idx) => (
-            <Box key={idx} sx={{ display: 'flex', gap: 2 }}>
-              <Box
-                sx={{
-                  width: 24,
-                  textAlign: 'right',
-                  color: 'text.disabled',
-                  userSelect: 'none',
-                  flexShrink: 0
-                }}
-              >
-                {idx + 1}
-              </Box>
-              <Box
-                sx={{
-                  color: line.trim().startsWith('import')
-                    ? 'primary.light'
-                    : line.includes('export')
-                      ? 'secondary.main'
-                      : 'text.primary',
-                  whiteSpace: 'pre'
-                }}
-              >
-                {line || ' '}
-              </Box>
-            </Box>
-          ))}
+          <FolderOpenOutlinedIcon sx={{ fontSize: 36, color: 'primary.main', opacity: 0.8 }} />
+          <Typography variant="subtitle1">{t('workspace.emptyFolderTitle')}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 420 }}>
+            {t('workspace.emptyFolderDesc')}
+          </Typography>
+          {activeAgent && (
+            <Chip
+              size="small"
+              label={activeAgent.workspaceRoot}
+              sx={{
+                fontFamily: theme.custom.fontMono,
+                fontSize: '0.72rem',
+                bgcolor: 'surface.elevated',
+                border: 1,
+                borderColor: 'border.subtle',
+                maxWidth: '90%'
+              }}
+            />
+          )}
+        </Box>
+      );
+    }
+
+    if (fileError) {
+      return (
+        <Box sx={{ flex: 1, p: 2.5, bgcolor: 'background.default' }}>
+          <Typography variant="body2" color="error.main">
+            {fileError}
+          </Typography>
         </Box>
       );
     }
 
     return (
-      <Box sx={{ flex: 1, p: 2.5, overflow: 'auto', bgcolor: 'background.default' }}>
-        <Typography variant="subtitle1" sx={{ mb: 0.75 }}>
-          {activeAgent.name} — Dynamic Content Canvas
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          {activeAgent.role} · {activeAgent.model}
-        </Typography>
-        <Paper
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          bgcolor: 'background.default'
+        }}
+      >
+        <Box
+          component="textarea"
+          data-testid="workspace-code-editor"
+          value={fileContent}
+          onChange={(e) => setFileContent(e.target.value)}
+          spellCheck={false}
           sx={{
+            flex: 1,
+            width: '100%',
+            resize: 'none',
+            border: 0,
+            outline: 'none',
             p: 2,
-            bgcolor: 'surface.elevated',
-            border: 1,
-            borderColor: 'border.subtle',
+            bgcolor: 'background.default',
+            color: 'text.primary',
             fontFamily: theme.custom.fontMono,
-            fontSize: '0.78rem',
-            whiteSpace: 'pre-wrap'
+            fontSize: '0.8rem',
+            lineHeight: 1.65,
+            tabSize: 2
           }}
-        >
-          {`Workspace Root: ${activeAgent.workspaceRoot}\nStatus: ${activeAgent.status}\nSteps Completed: ${activeAgent.stepsCompleted}\nTokens Used: ${activeAgent.tokensUsed.toLocaleString()}`}
-        </Paper>
+        />
       </Box>
     );
   };
@@ -225,7 +342,7 @@ export function AgentWorkspaceView(): ReactElement {
       }}
     >
       <PanelGroup direction="horizontal" style={{ height: '100%' }}>
-        <Panel defaultSize={60} minSize={38}>
+        <Panel defaultSize={58} minSize={36}>
           <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
             <Box
               sx={{
@@ -240,48 +357,86 @@ export function AgentWorkspaceView(): ReactElement {
               }}
             >
               <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
-                <Chip
-                  size="small"
-                  icon={<DescriptionOutlinedIcon sx={{ fontSize: 14 }} />}
-                  label={selectedFile.split('/').pop()}
-                  sx={{
-                    bgcolor: 'surface.elevated',
-                    border: 1,
-                    borderColor: 'border.strong'
-                  }}
-                />
-                <Typography
-                  variant="caption"
-                  noWrap
-                  sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
-                >
-                  {selectedFile}
-                </Typography>
+                {selectedFile ? (
+                  <>
+                    <Chip
+                      size="small"
+                      icon={<DescriptionOutlinedIcon sx={{ fontSize: 14 }} />}
+                      label={`${selectedFile.split('/').pop()}${isDirty ? ' *' : ''}`}
+                      sx={{
+                        bgcolor: 'surface.elevated',
+                        border: 1,
+                        borderColor: isDirty ? 'primary.main' : 'border.strong',
+                        fontFamily: theme.custom.fontMono,
+                        fontSize: '0.74rem'
+                      }}
+                    />
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      noWrap
+                      sx={{ fontFamily: theme.custom.fontMono }}
+                    >
+                      {selectedFile}
+                    </Typography>
+                  </>
+                ) : (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    noWrap
+                    sx={{ fontFamily: theme.custom.fontMono }}
+                  >
+                    {activeAgent?.workspaceRoot ?? ''}
+                  </Typography>
+                )}
               </Stack>
 
-              <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+              <Stack direction="row" spacing={0.75} alignItems="center" flexShrink={0}>
                 {activeAgent && (
                   <Chip
                     size="small"
                     data-testid="agent-status-badge"
                     label={`${activeAgent.name} · ${t(statusToKey(activeAgent.status))}`}
                     sx={{
+                      height: 22,
+                      fontSize: '0.7rem',
                       bgcolor: alpha(getStatusColor(activeAgent.status), 0.14),
-                      color: getStatusColor(activeAgent.status),
-                      fontSize: '0.72rem',
-                      fontWeight: 600
+                      color: getStatusColor(activeAgent.status)
                     }}
                   />
                 )}
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<ContentCopyOutlinedIcon sx={{ fontSize: 14 }} />}
-                  onClick={() => void navigator.clipboard?.writeText(SAMPLE_CODE.join('\n'))}
-                  sx={{ borderColor: 'border.subtle', color: 'text.secondary', py: 0.25 }}
-                >
-                  {t('workspace.copy')}
-                </Button>
+                {selectedFile && isDirty && (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    data-testid="workspace-save-file-btn"
+                    disabled={savingFile}
+                    startIcon={<SaveOutlinedIcon sx={{ fontSize: 14 }} />}
+                    onClick={() => void handleSaveFile()}
+                    sx={{ py: 0.25, px: 1 }}
+                  >
+                    {t('workspace.saveFile')}
+                  </Button>
+                )}
+                {selectedFile && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="inherit"
+                    startIcon={
+                      copiedFile ? (
+                        <CheckRoundedIcon sx={{ fontSize: 14 }} />
+                      ) : (
+                        <ContentCopyOutlinedIcon sx={{ fontSize: 14 }} />
+                      )
+                    }
+                    onClick={() => void handleCopyFile()}
+                    sx={{ borderColor: 'border.subtle', color: 'text.secondary', py: 0.25, px: 1 }}
+                  >
+                    {copiedFile ? t('chat.copied') : t('workspace.copy')}
+                  </Button>
+                )}
               </Stack>
             </Box>
 
@@ -289,47 +444,53 @@ export function AgentWorkspaceView(): ReactElement {
           </Box>
         </Panel>
 
-        <PanelResizeHandle
-          style={{
-            width: 1,
-            backgroundColor: theme.palette.border.subtle,
-            cursor: 'col-resize'
-          }}
-        />
+        <PanelResizeHandle className="bava-resize-handle bava-resize-handle-vertical" />
 
-        <Panel defaultSize={40} minSize={28}>
-          <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+        <Panel defaultSize={42} minSize={30}>
+          <Box
+            sx={{
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              borderLeft: 1,
+              borderColor: 'border.subtle'
+            }}
+          >
             <Box
               sx={{
                 px: 1.5,
                 py: 0.75,
+                borderBottom: 1,
+                borderColor: 'border.subtle',
+                bgcolor: alpha(theme.palette.surface.elevated, 0.55),
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                borderBottom: 1,
-                borderColor: 'border.subtle',
-                bgcolor: alpha(theme.palette.surface.elevated, 0.55)
+                gap: 1
               }}
             >
-              <Typography variant="subtitle2">{t('workspace.dialogueTitle')}</Typography>
-              <Stack direction="row" spacing={1} alignItems="center">
-                {isBusy && activeAgent && (
+              <Typography variant="subtitle2" noWrap>
+                {t('workspace.dialogueTitle')}
+              </Typography>
+
+              <Stack direction="row" spacing={0.75} alignItems="center">
+                {isBusy ? (
                   <Button
                     size="small"
                     variant="outlined"
                     color="error"
                     data-testid="stop-agent-btn"
-                    startIcon={<StopCircleOutlinedIcon sx={{ fontSize: 14 }} />}
-                    onClick={() => void stopAgent(activeAgent.id)}
+                    startIcon={<StopCircleOutlinedIcon sx={{ fontSize: 15 }} />}
+                    onClick={() => activeAgent && void stopAgent(activeAgent.id)}
                     sx={{ py: 0.2, px: 1, fontSize: '0.72rem' }}
                   >
                     {t('workspace.stopAgent')}
                   </Button>
-                )}
-                {!isBusy && activeAgent && (
+                ) : (
                   <Button
                     size="small"
                     variant="outlined"
+                    color="primary"
                     data-testid="run-sandbox-audit-btn"
                     startIcon={<PlayArrowRoundedIcon sx={{ fontSize: 15 }} />}
                     onClick={handleQuickAudit}
@@ -341,84 +502,95 @@ export function AgentWorkspaceView(): ReactElement {
               </Stack>
             </Box>
 
-            <Stack spacing={1.25} sx={{ flex: 1, overflow: 'auto', p: 1.5 }}>
+            <Stack
+              spacing={1.25}
+              sx={{
+                flex: 1,
+                overflow: 'auto',
+                p: 1.5
+              }}
+            >
               {(!activeAgent || activeAgent.messages.length === 0) && (
                 <Box
                   sx={{
-                    p: 2,
+                    p: 1.5,
                     borderRadius: `${theme.custom.radii.md}px`,
                     bgcolor: 'surface.elevated',
                     border: 1,
                     borderColor: 'border.subtle'
                   }}
                 >
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="caption" color="text.secondary">
                     {t('workspace.noMessages')}
                   </Typography>
                 </Box>
               )}
 
-              {activeAgent?.messages.map((msg) => (
-                <Box
-                  key={msg.id}
-                  sx={{
-                    p: 1.25,
-                    borderRadius: `${theme.custom.radii.md}px`,
-                    bgcolor: 'surface.elevated',
-                    border: 1,
-                    borderColor:
-                      msg.toolCall?.status === 'denied'
-                        ? alpha(theme.palette.status.error, 0.45)
-                        : 'border.subtle'
-                  }}
-                >
-                  <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.5 }}>
-                    <Typography
-                      variant="caption"
-                      fontWeight={700}
-                      sx={{
-                        color: msg.sender === 'operator' ? 'text.secondary' : 'primary.light'
-                      }}
-                    >
-                      {msg.senderName}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{ fontFamily: theme.custom.fontMono, color: 'text.disabled' }}
-                    >
-                      {msg.timestamp}
-                    </Typography>
-                  </Stack>
-
-                  {msg.toolCall && (
-                    <Chip
-                      size="small"
-                      label={`${msg.toolCall.toolName} · ${msg.toolCall.riskTier} · ${msg.toolCall.status}`}
-                      sx={{
-                        mb: 0.75,
-                        height: 20,
-                        fontFamily: theme.custom.fontMono,
-                        fontSize: '0.68rem',
-                        bgcolor: 'background.default'
-                      }}
-                    />
-                  )}
-
-                  <Typography
-                    variant="body2"
-                    color="text.primary"
+              {activeAgent?.messages.map((msg) => {
+                const isOperator = msg.sender === 'operator';
+                return (
+                  <Box
+                    key={msg.id}
                     sx={{
-                      lineHeight: 1.5,
-                      whiteSpace: 'pre-wrap',
-                      fontFamily:
-                        msg.sender === 'system' ? theme.custom.fontMono : theme.typography.fontFamily,
-                      fontSize: msg.sender === 'system' ? '0.75rem' : undefined
+                      p: 1.25,
+                      borderRadius: `${theme.custom.radii.md}px`,
+                      bgcolor: isOperator
+                        ? alpha(theme.palette.primary.main, 0.1)
+                        : 'surface.elevated',
+                      border: 1,
+                      borderColor: isOperator
+                        ? alpha(theme.palette.primary.main, 0.35)
+                        : 'border.subtle'
                     }}
                   >
-                    {msg.text}
-                  </Typography>
-                </Box>
-              ))}
+                    <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.4 }}>
+                      <Typography
+                        variant="caption"
+                        fontWeight={600}
+                        color={isOperator ? 'primary.light' : 'text.primary'}
+                      >
+                        {msg.senderName}
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        color="text.disabled"
+                        sx={{ fontFamily: theme.custom.fontMono, fontSize: '0.68rem' }}
+                      >
+                        {msg.timestamp}
+                      </Typography>
+                    </Stack>
+
+                    {msg.toolCall && (
+                      <Chip
+                        size="small"
+                        label={`${msg.toolCall.toolName} · ${msg.toolCall.status}`}
+                        sx={{
+                          mb: 0.6,
+                          height: 20,
+                          fontSize: '0.68rem',
+                          fontFamily: theme.custom.fontMono,
+                          bgcolor: 'background.default',
+                          border: 1,
+                          borderColor: 'border.subtle'
+                        }}
+                      />
+                    )}
+
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        fontSize: '0.8rem',
+                        whiteSpace: 'pre-wrap',
+                        fontFamily: msg.toolCall
+                          ? theme.custom.fontMono
+                          : theme.typography.fontFamily
+                      }}
+                    >
+                      {msg.text}
+                    </Typography>
+                  </Box>
+                );
+              })}
 
               {activeAgent?.pendingApproval && (
                 <Box
@@ -426,20 +598,22 @@ export function AgentWorkspaceView(): ReactElement {
                   sx={{
                     p: 1.5,
                     borderRadius: `${theme.custom.radii.md}px`,
-                    bgcolor: alpha(theme.palette.status.warning, 0.08),
+                    bgcolor: alpha(theme.palette.status.warning, 0.1),
                     border: 1,
-                    borderColor: alpha(theme.palette.status.warning, 0.45)
+                    borderColor: alpha(theme.palette.status.warning, 0.5)
                   }}
                 >
-                  <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.5 }}>
+                  <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.75 }}>
                     <ShieldOutlinedIcon sx={{ fontSize: 16, color: 'status.warning' }} />
-                    <Typography variant="caption" fontWeight={700} sx={{ color: 'status.warning' }}>
+                    <Typography variant="caption" fontWeight={700} color="status.warning">
                       {t('workspace.approvalTitle')}
                     </Typography>
                   </Stack>
+
                   <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
                     {t('workspace.approvalDesc')}
                   </Typography>
+
                   <Box
                     sx={{
                       px: 1,
@@ -447,6 +621,8 @@ export function AgentWorkspaceView(): ReactElement {
                       mb: 1.25,
                       borderRadius: `${theme.custom.radii.sm}px`,
                       bgcolor: 'background.default',
+                      border: 1,
+                      borderColor: 'border.subtle',
                       fontFamily: theme.custom.fontMono,
                       fontSize: '0.74rem'
                     }}
@@ -489,43 +665,95 @@ export function AgentWorkspaceView(): ReactElement {
               )}
             </Stack>
 
+            {/* Inline Model & Access Policy Bar + Instruction Input */}
             <Box
               sx={{
                 p: 1,
                 borderTop: 1,
                 borderColor: 'border.subtle',
                 display: 'flex',
-                alignItems: 'center',
+                flexDirection: 'column',
                 gap: 0.75
               }}
             >
-              <InputBase
-                fullWidth
-                inputProps={{ 'data-testid': 'agent-input' }}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSend();
-                }}
-                placeholder={t('workspace.inputPlaceholder')}
-                sx={{
-                  px: 1.25,
-                  py: 0.6,
-                  borderRadius: `${theme.custom.radii.md}px`,
-                  bgcolor: 'surface.elevated',
-                  border: 1,
-                  borderColor: 'border.subtle',
-                  fontSize: '0.82rem'
-                }}
-              />
-              <IconButton
-                size="small"
-                color="primary"
-                data-testid="agent-send-btn"
-                onClick={handleSend}
-              >
-                <SendRoundedIcon fontSize="small" />
-              </IconButton>
+              <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                <Select
+                  size="small"
+                  value={currentProviderId}
+                  inputProps={{ 'data-testid': 'workspace-provider-select' }}
+                  onChange={(e) => void handleInlineProviderChange(e.target.value as ProviderId)}
+                  sx={{
+                    height: 26,
+                    fontSize: '0.72rem',
+                    fontFamily: theme.custom.fontMono,
+                    minWidth: 145
+                  }}
+                >
+                  {providers.map((prov) => (
+                    <MenuItem
+                      key={prov.id}
+                      value={prov.id}
+                      sx={{ fontSize: '0.76rem', fontFamily: theme.custom.fontMono }}
+                    >
+                      {prov.id} / {prov.model}
+                    </MenuItem>
+                  ))}
+                </Select>
+
+                <Select
+                  size="small"
+                  value={preferences.permissionMode}
+                  inputProps={{ 'data-testid': 'workspace-permission-select' }}
+                  onChange={(e) =>
+                    updatePreferences({ permissionMode: e.target.value as PermissionMode })
+                  }
+                  sx={{
+                    height: 26,
+                    fontSize: '0.72rem',
+                    minWidth: 135
+                  }}
+                >
+                  <MenuItem value="strict" sx={{ fontSize: '0.76rem' }}>
+                    {t('settings.permission.strict')}
+                  </MenuItem>
+                  <MenuItem value="auto-edit" sx={{ fontSize: '0.76rem' }}>
+                    {t('settings.permission.autoEdit')}
+                  </MenuItem>
+                  <MenuItem value="full-auto" sx={{ fontSize: '0.76rem' }}>
+                    {t('settings.permission.fullAuto')}
+                  </MenuItem>
+                </Select>
+              </Stack>
+
+              <Stack direction="row" spacing={0.75} alignItems="center">
+                <InputBase
+                  fullWidth
+                  inputProps={{ 'data-testid': 'agent-input' }}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSend();
+                  }}
+                  placeholder={t('workspace.inputPlaceholder')}
+                  sx={{
+                    px: 1.25,
+                    py: 0.6,
+                    borderRadius: `${theme.custom.radii.md}px`,
+                    bgcolor: 'surface.elevated',
+                    border: 1,
+                    borderColor: 'border.subtle',
+                    fontSize: '0.82rem'
+                  }}
+                />
+                <IconButton
+                  size="small"
+                  color="primary"
+                  data-testid="agent-send-btn"
+                  onClick={handleSend}
+                >
+                  <SendRoundedIcon fontSize="small" />
+                </IconButton>
+              </Stack>
             </Box>
           </Box>
         </Panel>
@@ -644,7 +872,11 @@ export function AgentWorkspaceView(): ReactElement {
                     if (updated) {
                       void window.bavaNexus?.agents
                         .listFiles(activeAgent.id)
-                        .then((files) => setWorkspaceFiles(files));
+                        .then((files) => {
+                          const filesOnly = files.filter((f) => f.type === 'file').slice(0, 60);
+                          setWorkspaceFiles(filesOnly);
+                          setSelectedFile(filesOnly[0]?.relativePath ?? '');
+                        });
                     }
                   });
                 }}
@@ -653,80 +885,74 @@ export function AgentWorkspaceView(): ReactElement {
                 {t('workspace.selectFolder')}
               </Button>
             </Stack>
-            <Stack spacing={0.25} sx={{ overflow: 'auto', flex: 1 }}>
-              {workspaceFiles.map((file) => {
-                const active = selectedFile === file.relativePath;
-                return (
-                  <ButtonBase
-                    key={file.relativePath}
-                    onClick={() => setSelectedFile(file.relativePath)}
-                    sx={{
-                      width: '100%',
-                      px: 1,
-                      py: 0.6,
-                      borderRadius: `${theme.custom.radii.sm}px`,
-                      justifyContent: 'flex-start',
-                      gap: 0.75,
-                      bgcolor: active ? alpha(theme.palette.primary.main, 0.16) : 'transparent',
-                      color: active ? 'primary.light' : 'text.secondary',
-                      fontFamily: theme.custom.fontMono,
-                      fontSize: '0.75rem'
-                    }}
-                  >
-                    <DescriptionOutlinedIcon sx={{ fontSize: 14 }} />
-                    <Typography
-                      variant="caption"
-                      noWrap
-                      sx={{ fontFamily: theme.custom.fontMono, color: 'inherit' }}
+
+            {workspaceFiles.length === 0 ? (
+              <Box
+                data-testid="workspace-empty-files"
+                sx={{
+                  p: 1.25,
+                  borderRadius: `${theme.custom.radii.sm}px`,
+                  bgcolor: 'surface.elevated',
+                  border: 1,
+                  borderColor: 'border.subtle'
+                }}
+              >
+                <Typography variant="caption" color="text.secondary">
+                  {t('workspace.emptyFolder')}
+                </Typography>
+              </Box>
+            ) : (
+              <Stack spacing={0.25} sx={{ overflow: 'auto', flex: 1 }}>
+                {workspaceFiles.map((file) => {
+                  const active = selectedFile === file.relativePath;
+                  return (
+                    <ButtonBase
+                      key={file.relativePath}
+                      data-testid={`workspace-file-${file.relativePath}`}
+                      onClick={() => setSelectedFile(file.relativePath)}
+                      sx={{
+                        width: '100%',
+                        px: 1,
+                        py: 0.6,
+                        borderRadius: `${theme.custom.radii.sm}px`,
+                        justifyContent: 'flex-start',
+                        gap: 0.75,
+                        bgcolor: active ? alpha(theme.palette.primary.main, 0.16) : 'transparent',
+                        color: active ? 'primary.light' : 'text.secondary',
+                        fontFamily: theme.custom.fontMono,
+                        fontSize: '0.75rem'
+                      }}
                     >
-                      {file.relativePath}
-                    </Typography>
-                  </ButtonBase>
-                );
-              })}
-            </Stack>
+                      <DescriptionOutlinedIcon sx={{ fontSize: 14 }} />
+                      <Typography
+                        variant="caption"
+                        noWrap
+                        sx={{ fontFamily: theme.custom.fontMono, color: 'inherit' }}
+                      >
+                        {file.relativePath}
+                      </Typography>
+                    </ButtonBase>
+                  );
+                })}
+              </Stack>
+            )}
           </Box>
         </Paper>
       </Panel>
 
-      <PanelResizeHandle
-        style={{
-          width: theme.custom.layout.panelGap,
-          cursor: 'col-resize'
-        }}
-      />
+      <PanelResizeHandle className="bava-resize-handle bava-resize-handle-vertical" />
 
-      <Panel minSize={50}>
+      <Panel defaultSize={100 - preferences.sidebarSize} minSize={55}>
         {preferences.drawerOpen ? (
           <PanelGroup direction="vertical" style={{ height: '100%' }}>
-            <Panel minSize={35} defaultSize={100 - preferences.drawerSize}>
+            <Panel defaultSize={100 - preferences.drawerSize} minSize={40}>
               {mainTopSplit}
             </Panel>
-
-            <PanelResizeHandle
-              style={{
-                height: theme.custom.layout.panelGap,
-                cursor: 'row-resize',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <Box
-                sx={{
-                  width: 44,
-                  height: 3,
-                  borderRadius: 9999,
-                  bgcolor: 'border.strong',
-                  opacity: 0.65
-                }}
-              />
-            </PanelResizeHandle>
-
+            <PanelResizeHandle className="bava-resize-handle bava-resize-handle-horizontal" />
             <Panel
+              defaultSize={preferences.drawerSize}
               minSize={18}
               maxSize={55}
-              defaultSize={preferences.drawerSize}
               onResize={(size) => updatePreferences({ drawerSize: size })}
             >
               <BottomDrawer

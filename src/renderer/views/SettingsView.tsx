@@ -1,11 +1,12 @@
-import { useState, type ReactElement } from 'react';
+import { type ReactElement } from 'react';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import KeyboardOutlinedIcon from '@mui/icons-material/KeyboardOutlined';
 import LanguageOutlinedIcon from '@mui/icons-material/LanguageOutlined';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
-import { Box, ButtonBase, Paper, Stack, Switch, Typography } from '@mui/material';
+import { Box, ButtonBase, Paper, Stack, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
+import type { PermissionMode } from '@shared/types';
 import { useI18n } from '../i18n/I18nProvider';
 import { useAppState } from '../state/AppStateProvider';
 import { THEME_PRESETS } from '../theme/createAppTheme';
@@ -13,10 +14,7 @@ import { THEME_PRESETS } from '../theme/createAppTheme';
 export function SettingsView(): ReactElement {
   const theme = useTheme();
   const { t, locale, setLocale } = useI18n();
-  const { preferences, setTheme } = useAppState();
-  const [guardReadOnly, setGuardReadOnly] = useState<boolean>(true);
-  const [guardShell, setGuardShell] = useState<boolean>(true);
-  const [guardSandbox, setGuardSandbox] = useState<boolean>(true);
+  const { preferences, setTheme, updatePreferences } = useAppState();
 
   const shortcuts = [
     { label: t('settings.shortcut.views'), keys: '1 - 8' },
@@ -25,24 +23,25 @@ export function SettingsView(): ReactElement {
     { label: t('settings.shortcut.drawer'), keys: 'Ctrl + `' }
   ];
 
-  const guardrails = [
+  const permissionModes: Array<{
+    id: PermissionMode;
+    label: string;
+    desc: string;
+  }> = [
     {
-      label: t('settings.guardrail.readOnly'),
-      desc: t('settings.guardrail.readOnlyDesc'),
-      checked: guardReadOnly,
-      onChange: setGuardReadOnly
+      id: 'strict',
+      label: t('settings.permission.strict'),
+      desc: t('settings.permission.strictDesc')
     },
     {
-      label: t('settings.guardrail.shell'),
-      desc: t('settings.guardrail.shellDesc'),
-      checked: guardShell,
-      onChange: setGuardShell
+      id: 'auto-edit',
+      label: t('settings.permission.autoEdit'),
+      desc: t('settings.permission.autoEditDesc')
     },
     {
-      label: t('settings.guardrail.sandbox'),
-      desc: t('settings.guardrail.sandboxDesc'),
-      checked: guardSandbox,
-      onChange: setGuardSandbox
+      id: 'full-auto',
+      label: t('settings.permission.fullAuto'),
+      desc: t('settings.permission.fullAutoDesc')
     }
   ];
 
@@ -255,36 +254,41 @@ export function SettingsView(): ReactElement {
             <Typography variant="subtitle1">{t('settings.guardrails')}</Typography>
           </Stack>
 
-          <Stack spacing={1.75}>
-            {guardrails.map((item) => (
-              <Stack
-                key={item.label}
-                direction="row"
-                justifyContent="space-between"
-                alignItems="center"
-                spacing={2}
-                sx={{
-                  pb: 1.5,
-                  borderBottom: 1,
-                  borderColor: 'border.subtle',
-                  '&:last-of-type': { pb: 0, borderBottom: 0 }
-                }}
-              >
-                <Box>
-                  <Typography variant="body2" fontWeight={600}>
-                    {item.label}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {item.desc}
-                  </Typography>
-                </Box>
-                <Switch
-                  checked={item.checked}
-                  onChange={(_, checked) => item.onChange(checked)}
-                  color="primary"
-                />
-              </Stack>
-            ))}
+          <Stack spacing={1.25}>
+            {permissionModes.map((mode) => {
+              const selected = preferences.permissionMode === mode.id;
+              return (
+                <ButtonBase
+                  key={mode.id}
+                  data-testid={`settings-permission-${mode.id}`}
+                  onClick={() => updatePreferences({ permissionMode: mode.id })}
+                  sx={{
+                    p: 1.5,
+                    textAlign: 'left',
+                    borderRadius: `${theme.custom.radii.md}px`,
+                    bgcolor: selected
+                      ? alpha(theme.palette.primary.main, 0.14)
+                      : 'surface.elevated',
+                    border: 1,
+                    borderColor: selected ? 'primary.main' : 'border.subtle',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 1.5
+                  }}
+                >
+                  <Box>
+                    <Typography variant="body2" fontWeight={600}>
+                      {mode.label}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {mode.desc}
+                    </Typography>
+                  </Box>
+                  {selected && <CheckRoundedIcon sx={{ fontSize: 18, color: 'primary.light', flexShrink: 0 }} />}
+                </ButtonBase>
+              );
+            })}
           </Stack>
         </Paper>
       </Box>
