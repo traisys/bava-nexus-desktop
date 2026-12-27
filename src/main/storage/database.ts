@@ -46,6 +46,24 @@ export class BavaDatabase {
         value TEXT NOT NULL
       );
     `);
+    this.db.run(`
+      CREATE TABLE IF NOT EXISTS provider_configs (
+        provider_id   TEXT PRIMARY KEY,
+        enabled       INTEGER NOT NULL DEFAULT 0,
+        model         TEXT NOT NULL,
+        base_url      TEXT NOT NULL DEFAULT '',
+        encrypted_key TEXT,
+        masked_key    TEXT,
+        updated_at    TEXT
+      );
+    `);
+    this.db.run(`
+      CREATE TABLE IF NOT EXISTS agent_model_assignments (
+        agent_id    TEXT PRIMARY KEY,
+        provider_id TEXT NOT NULL,
+        model       TEXT NOT NULL
+      );
+    `);
     this.persist();
   }
 

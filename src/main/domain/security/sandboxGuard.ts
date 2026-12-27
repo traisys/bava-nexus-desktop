@@ -27,6 +27,8 @@ export const DEFAULT_TOOL_POLICY: ToolPolicyConfig = {
 
 const SECRET_PATTERNS: RegExp[] = [
   /\bsk-ant-[A-Za-z0-9_-]{10,}\b/g,
+  /\bsk-or-v1-[A-Za-z0-9_-]{10,}\b/g,
+  /\bnvapi-[A-Za-z0-9_-]{10,}\b/g,
   /\bsk-(?:proj-|test-)?[A-Za-z0-9_-]{12,}\b/g,
   /\bAIza[0-9A-Za-z_-]{20,}\b/g,
   /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
