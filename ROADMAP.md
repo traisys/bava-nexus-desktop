@@ -84,7 +84,9 @@ Each phase delivers a concrete, verifiable vertical slice with automated tests a
     - **OpenAI**
     - **Google Gemini**
     - **Anthropic Claude**
-    - **Custom OpenAI-Compatible Providers** (Ollama, LM Studio, OpenRouter, etc.)
+    - **NVIDIA NIM**
+    - **OpenRouter**
+    - **Custom OpenAI-Compatible Providers** (Ollama, LM Studio, vLLM, etc.)
   - Encrypted API key storage via Electron `safeStorage` (never stored in plaintext)
   - Per-agent model assignment, connection health checks, token usage & cost telemetry in Monitoring & Logs
   - Strict policy preventing silent fallback from Sandbox/local to paid providers
