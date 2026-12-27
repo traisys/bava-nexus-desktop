@@ -180,23 +180,46 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  mainWindow.once('ready-to-show', () => {
+  let revealed = false;
+  const revealMainWindow = (forceImmediate = false): void => {
+    if (revealed) {
+      return;
+    }
+    revealed = true;
+    clearTimeout(failsafeTimer);
+
     void (async () => {
       updateSplashProgress(splash, 100, 'Preparing workspace shell...');
-      if (splash) {
+      if (splash && !forceImmediate) {
         const elapsed = Date.now() - startedAt;
         const minSplashMs = 1200;
         if (elapsed < minSplashMs) {
           await delay(minSplashMs - elapsed);
         }
-        if (!splash.isDestroyed()) {
-          splash.close();
-        }
+      }
+      if (splash && !splash.isDestroyed()) {
+        splash.close();
       }
       if (!mainWindow.isDestroyed()) {
         mainWindow.show();
+        mainWindow.focus();
       }
     })();
+  };
+
+  // Failsafe: never allow Splash Screen to hang indefinitely if ready-to-show is delayed
+  const failsafeTimer = setTimeout(() => {
+    revealMainWindow(true);
+  }, 4500);
+
+  mainWindow.once('ready-to-show', () => revealMainWindow(false));
+  mainWindow.webContents.once('did-finish-load', () => revealMainWindow(false));
+  mainWindow.webContents.on('did-fail-load', () => revealMainWindow(true));
+  mainWindow.webContents.on('render-process-gone', () => {
+    revealMainWindow(true);
+    if (!mainWindow.isDestroyed()) {
+      void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+    }
   });
 
   app.on('activate', () => {

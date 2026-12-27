@@ -1,0 +1,39 @@
+appId: com.bavaagents.bavanexus.desktop
+productName: BavaNexus Desktop
+copyright: Copyright © 2026 AI BavaAgents Research Lab
+
+directories:
+  output: release
+
+asar: true
+
+files:
+  - out/**/*
+  - splash/**/*
+  - design/assets/**/*
+  - package.json
+  - '!node_modules/**/*'
+  - 'node_modules/sql.js/**/*'
+  - '!**/*.map'
+
+win:
+  icon: design/assets/app-icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: BavaNexus Desktop
+  artifactName: BavaNexus-Desktop-Setup-${version}-x64.${ext}
+
+portable:
+  artifactName: BavaNexus-Desktop-Portable-${version}-x64.${ext}

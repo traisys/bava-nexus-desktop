@@ -7,8 +7,13 @@ let sqlModulePromise: Promise<SqlJsStatic> | null = null;
 function getSqlModule(): Promise<SqlJsStatic> {
   if (!sqlModulePromise) {
     const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
+    const wasmBuffer = fs.readFileSync(wasmPath);
+    const wasmBinary = wasmBuffer.buffer.slice(
+      wasmBuffer.byteOffset,
+      wasmBuffer.byteOffset + wasmBuffer.byteLength
+    );
     sqlModulePromise = initSqlJs({
-      locateFile: () => wasmPath
+      wasmBinary
     });
   }
   return sqlModulePromise;
