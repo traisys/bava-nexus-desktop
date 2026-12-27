@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { ToolRiskTier } from '@shared/agentTypes';
+import type { PermissionMode } from '@shared/types';
 
 export class SandboxViolationError extends Error {
   constructor(
@@ -15,15 +16,43 @@ export class SandboxViolationError extends Error {
 
 export interface ToolPolicyConfig {
   autoApproveReadOnly: boolean;
+  autoApproveWrite: boolean;
   requireShellApproval: boolean;
   enforceWorkspaceSandbox: boolean;
 }
 
 export const DEFAULT_TOOL_POLICY: ToolPolicyConfig = {
   autoApproveReadOnly: true,
+  autoApproveWrite: false,
   requireShellApproval: true,
   enforceWorkspaceSandbox: true
 };
+
+export function policyFromPermissionMode(mode: PermissionMode): ToolPolicyConfig {
+  switch (mode) {
+    case 'strict':
+      return {
+        autoApproveReadOnly: true,
+        autoApproveWrite: false,
+        requireShellApproval: true,
+        enforceWorkspaceSandbox: true
+      };
+    case 'auto-edit':
+      return {
+        autoApproveReadOnly: true,
+        autoApproveWrite: true,
+        requireShellApproval: true,
+        enforceWorkspaceSandbox: true
+      };
+    case 'full-auto':
+      return {
+        autoApproveReadOnly: true,
+        autoApproveWrite: true,
+        requireShellApproval: false,
+        enforceWorkspaceSandbox: true
+      };
+  }
+}
 
 const SECRET_PATTERNS: RegExp[] = [
   /\bsk-ant-[A-Za-z0-9_-]{10,}\b/g,
@@ -51,7 +80,8 @@ export function redactSecrets(input: string): string {
 
 export function requiresToolApproval(
   riskTier: ToolRiskTier,
-  policy: ToolPolicyConfig = DEFAULT_TOOL_POLICY
+  policy: ToolPolicyConfig = DEFAULT_TOOL_POLICY,
+  toolName?: string
 ): boolean {
   if (riskTier === 'read-only') {
     return !policy.autoApproveReadOnly;
@@ -59,8 +89,10 @@ export function requiresToolApproval(
   if (riskTier === 'exec') {
     return policy.requireShellApproval;
   }
-  // 'write' operations require explicit approval by default
-  return true;
+  if (toolName === 'delete_file') {
+    return policy.requireShellApproval;
+  }
+  return !policy.autoApproveWrite;
 }
 
 export class SandboxGuard {

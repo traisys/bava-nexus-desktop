@@ -64,13 +64,17 @@ export class AgentCore {
     private readonly provider: ModelProvider,
     private readonly toolSystem: ToolSystem,
     private readonly hooks: AgentCoreHooks,
-    private readonly policy: ToolPolicyConfig = DEFAULT_TOOL_POLICY
+    private policy: ToolPolicyConfig = DEFAULT_TOOL_POLICY
   ) {
-    this.maxSteps = config.maxSteps ?? 8;
-    this.stepTimeoutMs = config.stepTimeoutMs ?? 30_000;
-    this.runTimeoutMs = config.runTimeoutMs ?? 120_000;
+    this.maxSteps = config.maxSteps ?? 20;
+    this.stepTimeoutMs = config.stepTimeoutMs ?? 45_000;
+    this.runTimeoutMs = config.runTimeoutMs ?? 300_000;
     this.tokensUsed = config.initialTokens ?? 0;
     this.messages = config.initialMessages ? [...config.initialMessages] : [];
+  }
+
+  setPolicy(nextPolicy: ToolPolicyConfig): void {
+    this.policy = nextPolicy;
   }
 
   get id(): string {
@@ -266,7 +270,7 @@ export class AgentCore {
           continue;
         }
 
-        const needsApproval = requiresToolApproval(toolDef.riskTier, this.policy);
+        const needsApproval = requiresToolApproval(toolDef.riskTier, this.policy, toolName);
         let decision: ApprovalDecision = 'approve';
 
         if (needsApproval) {

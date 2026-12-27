@@ -8,10 +8,43 @@ const MAX_READ_BYTES = 256 * 1024;
 
 export class WorkspaceManager {
   private readonly roots = new Map<string, string>();
+  private readonly writeLocks = new Map<string, string>();
   private readonly baseRoot: string;
 
   constructor(baseRoot: string) {
     this.baseRoot = path.resolve(baseRoot);
+  }
+
+  private normalizeLockKey(dirPath: string): string {
+    const resolved = path.resolve(dirPath);
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  }
+
+  acquireWriteLock(agentId: string): void {
+    const root = this.getWorkspaceRoot(agentId);
+    const key = this.normalizeLockKey(root);
+    const currentOwner = this.writeLocks.get(key);
+    if (currentOwner && currentOwner !== agentId) {
+      throw new SandboxViolationError(
+        `Workspace "${root}" is currently locked for writing by agent "${currentOwner}".`,
+        root,
+        root
+      );
+    }
+    this.writeLocks.set(key, agentId);
+  }
+
+  releaseWriteLock(agentId: string): void {
+    for (const [key, owner] of this.writeLocks.entries()) {
+      if (owner === agentId) {
+        this.writeLocks.delete(key);
+      }
+    }
+  }
+
+  getWriteLockOwner(agentId: string): string | null {
+    const root = this.getWorkspaceRoot(agentId);
+    return this.writeLocks.get(this.normalizeLockKey(root)) ?? null;
   }
 
   getBaseRoot(): string {
@@ -156,5 +189,63 @@ export class WorkspaceManager {
       path: path.relative(root, safePath).replace(/\\/g, '/'),
       bytes: Buffer.byteLength(content, 'utf-8')
     };
+  }
+
+  deleteFile(agentId: string, relativePath: string): { path: string } {
+    const root = this.getWorkspaceRoot(agentId);
+    const safePath = SandboxGuard.resolveSafePath(root, relativePath);
+    if (path.resolve(safePath) === path.resolve(root)) {
+      throw new SandboxViolationError('Cannot delete workspace root directory.', relativePath, root);
+    }
+    if (!fs.existsSync(safePath) || !fs.statSync(safePath).isFile()) {
+      throw new Error(`File not found in workspace: ${relativePath}`);
+    }
+    fs.unlinkSync(safePath);
+    return { path: path.relative(root, safePath).replace(/\\/g, '/') };
+  }
+
+  searchFiles(
+    agentId: string,
+    query: string,
+    maxMatches = 30
+  ): Array<{ path: string; line: number; preview: string }> {
+    const root = this.getWorkspaceRoot(agentId);
+    const needle = query.trim().toLowerCase();
+    if (!needle) {
+      return [];
+    }
+
+    const files = this.listFiles(agentId, '.', 120).filter((f) => f.type === 'file');
+    const matches: Array<{ path: string; line: number; preview: string }> = [];
+
+    for (const entry of files) {
+      if (matches.length >= maxMatches) {
+        break;
+      }
+      if (entry.sizeBytes > MAX_READ_BYTES) {
+        continue;
+      }
+      try {
+        const fullPath = SandboxGuard.resolveSafePath(root, entry.relativePath);
+        const content = fs.readFileSync(fullPath, 'utf-8');
+        if (content.includes('\0')) {
+          continue;
+        }
+        const lines = content.split(/\r?\n/);
+        for (let i = 0; i < lines.length && matches.length < maxMatches; i += 1) {
+          if (lines[i].toLowerCase().includes(needle)) {
+            matches.push({
+              path: entry.relativePath,
+              line: i + 1,
+              preview: lines[i].trim().slice(0, 140)
+            });
+          }
+        }
+      } catch {
+        // Skip unreadable files
+      }
+    }
+
+    return matches;
   }
 }

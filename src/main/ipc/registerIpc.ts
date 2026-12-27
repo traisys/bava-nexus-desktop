@@ -44,7 +44,9 @@ export function registerIpcHandlers(
   });
 
   ipcMain.handle(IPC_CHANNELS.PREFERENCES_UPDATE, (_event, patch: unknown): AppPreferences => {
-    return preferencesRepo.update(patch);
+    const updated = preferencesRepo.update(patch);
+    agentManager.setPermissionMode(updated.permissionMode);
+    return updated;
   });
 
   ipcMain.handle(IPC_CHANNELS.APP_GET_VERSION, (): string => {
@@ -101,6 +103,40 @@ export function registerIpcHandlers(
     IPC_CHANNELS.AGENTS_LIST_FILES,
     (_event, agentId: unknown): WorkspaceFileEntry[] => {
       return agentManager.listWorkspaceFiles(assertNonEmptyString(agentId, 'agentId'));
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.AGENTS_READ_FILE,
+    (_event, agentId: unknown, relativePath: unknown): { path: string; content: string; lines: number } => {
+      return agentManager.readWorkspaceFile(
+        assertNonEmptyString(agentId, 'agentId'),
+        assertNonEmptyString(relativePath, 'relativePath')
+      );
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.AGENTS_WRITE_FILE,
+    (_event, agentId: unknown, relativePath: unknown, content: unknown): { path: string; bytes: number } => {
+      if (typeof content !== 'string') {
+        throw new Error('Invalid content: expected string');
+      }
+      return agentManager.writeWorkspaceFile(
+        assertNonEmptyString(agentId, 'agentId'),
+        assertNonEmptyString(relativePath, 'relativePath'),
+        content
+      );
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.AGENTS_RUN_TERMINAL,
+    (_event, agentId: unknown, command: unknown): Promise<{ ok: boolean; output: string }> => {
+      return agentManager.runTerminalCommand(
+        assertNonEmptyString(agentId, 'agentId'),
+        assertNonEmptyString(command, 'command')
+      );
     }
   );
 

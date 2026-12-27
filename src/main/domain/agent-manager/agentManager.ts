@@ -4,10 +4,15 @@ import type {
   ApprovalDecision,
   WorkspaceFileEntry
 } from '@shared/agentTypes';
+import type { PermissionMode } from '@shared/types';
 import { AgentCore } from '../agent-core/agentCore';
 import { SandboxProvider } from '../providers/sandboxProvider';
 import type { ModelProvider } from '../providers/types';
-import { DEFAULT_TOOL_POLICY, type ToolPolicyConfig } from '../security/sandboxGuard';
+import {
+  DEFAULT_TOOL_POLICY,
+  policyFromPermissionMode,
+  type ToolPolicyConfig
+} from '../security/sandboxGuard';
 import { ToolSystem } from '../tools/toolSystem';
 import { WorkspaceManager } from '../workspace/workspaceManager';
 
@@ -154,6 +159,38 @@ export class AgentManager {
     const resolved = this.workspaceManager.setWorkspaceRoot(agentId, directoryPath);
     core.setWorkspaceRoot(resolved);
     return core.getSnapshot();
+  }
+
+  setPermissionMode(mode: PermissionMode): void {
+    const nextPolicy = policyFromPermissionMode(mode);
+    for (const core of this.agents.values()) {
+      core.setPolicy(nextPolicy);
+    }
+  }
+
+  readWorkspaceFile(agentId: string, relativePath: string): { path: string; content: string; lines: number } {
+    this.requireAgent(agentId);
+    return this.workspaceManager.readFile(agentId, relativePath);
+  }
+
+  writeWorkspaceFile(agentId: string, relativePath: string, content: string): { path: string; bytes: number } {
+    this.requireAgent(agentId);
+    this.workspaceManager.acquireWriteLock(agentId);
+    try {
+      return this.workspaceManager.writeFile(agentId, relativePath, content);
+    } finally {
+      this.workspaceManager.releaseWriteLock(agentId);
+    }
+  }
+
+  async runTerminalCommand(agentId: string, command: string): Promise<{ ok: boolean; output: string }> {
+    this.requireAgent(agentId);
+    const result = await this.toolSystem.execute(
+      'run_shell',
+      { agentId, sandboxMode: false },
+      { command }
+    );
+    return { ok: result.ok, output: result.output };
   }
 
   async waitForAgent(agentId: string): Promise<AgentSnapshot> {

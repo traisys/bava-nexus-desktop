@@ -7,10 +7,18 @@ import {
   type AdapterHealthResult
 } from './httpClient';
 
+interface GeminiPart {
+  text?: string;
+  functionCall?: {
+    name?: string;
+    args?: Record<string, unknown>;
+  };
+}
+
 interface GeminiResponse {
   candidates?: Array<{
     content?: {
-      parts?: Array<{ text?: string }>;
+      parts?: GeminiPart[];
     };
   }>;
   usageMetadata?: {
@@ -21,12 +29,93 @@ interface GeminiResponse {
   };
 }
 
+const GEMINI_TOOL_DECLARATIONS = [
+  {
+    functionDeclarations: [
+      {
+        name: 'list_dir',
+        description: 'List files and subdirectories inside the active workspace folder.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            path: { type: 'STRING', description: 'Relative directory path (default ".")' }
+          }
+        }
+      },
+      {
+        name: 'read_file',
+        description: 'Read UTF-8 text content of a file inside the workspace.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            path: { type: 'STRING', description: 'Relative file path inside the workspace' }
+          },
+          required: ['path']
+        }
+      },
+      {
+        name: 'search_files',
+        description: 'Search text across files inside the workspace.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            query: { type: 'STRING', description: 'Case-insensitive text to search for' }
+          },
+          required: ['query']
+        }
+      },
+      {
+        name: 'write_file',
+        description:
+          'Create or overwrite a UTF-8 file inside the workspace. Always write complete, working file content.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            path: { type: 'STRING', description: 'Relative file path (e.g. "index.html", "css/style.css")' },
+            content: { type: 'STRING', description: 'Full UTF-8 file content to write' }
+          },
+          required: ['path', 'content']
+        }
+      },
+      {
+        name: 'delete_file',
+        description: 'Delete a file inside the workspace.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            path: { type: 'STRING', description: 'Relative file path to delete' }
+          },
+          required: ['path']
+        }
+      },
+      {
+        name: 'run_shell',
+        description: 'Run a PowerShell command inside the workspace root (e.g. build/test/verify).',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            command: { type: 'STRING', description: 'PowerShell command to execute' }
+          },
+          required: ['command']
+        }
+      }
+    ]
+  }
+];
+
 export async function runGeminiStep(
   ctx: AdapterCallContext,
   input: ProviderStepInput,
   signal: AbortSignal
 ): Promise<ProviderStepResult> {
   const url = `${ctx.baseUrl}/models/${encodeURIComponent(ctx.model)}:generateContent`;
+  const toolPrompt = [
+    buildSystemPrompt(input),
+    'You have real workspace tools: list_dir, read_file, search_files, write_file, delete_file, run_shell.',
+    'Use write_file to create or edit files directly in the workspace rather than only pasting code in chat.',
+    'Execute one tool call per step when building or inspecting files; when all requested files are complete and verified, reply with a concise summary and no tool call.'
+  ].join(' ');
+
   const response = await ctx.fetchFn(url, {
     method: 'POST',
     headers: {
@@ -35,8 +124,9 @@ export async function runGeminiStep(
     },
     body: JSON.stringify({
       systemInstruction: {
-        parts: [{ text: buildSystemPrompt(input) }]
+        parts: [{ text: toolPrompt }]
       },
+      tools: GEMINI_TOOL_DECLARATIONS,
       contents: [
         {
           role: 'user',
@@ -53,11 +143,26 @@ export async function runGeminiStep(
     throw new Error(`Gemini request failed: ${detail}`);
   }
 
-  const text =
-    data.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('\n') ?? '';
-  const tokens = data.usageMetadata?.totalTokenCount ?? 0;
+  const parts = data.candidates?.[0]?.content?.parts ?? [];
+  const tokens = Math.max(0, Math.round(data.usageMetadata?.totalTokenCount ?? 0));
+  const text = parts
+    .map((part) => part.text ?? '')
+    .filter((t) => t.trim().length > 0)
+    .join('\n');
+
+  const fnCall = parts.find((part) => part.functionCall?.name)?.functionCall;
+  if (fnCall?.name) {
+    return {
+      assistantText: text || `Executing tool \`${fnCall.name}\`...`,
+      toolCall: {
+        toolName: fnCall.name,
+        args: fnCall.args ?? {}
+      },
+      done: false,
+      tokensUsed: tokens
+    };
+  }
+
   return buildFinalStepResult(text, tokens);
 }
 

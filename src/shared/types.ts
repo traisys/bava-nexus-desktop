@@ -13,6 +13,9 @@ export type ThemeId = (typeof THEME_IDS)[number];
 export const LOCALE_IDS = ['en', 'cs'] as const;
 export type LocaleId = (typeof LOCALE_IDS)[number];
 
+export const PERMISSION_MODES = ['strict', 'auto-edit', 'full-auto'] as const;
+export type PermissionMode = (typeof PERMISSION_MODES)[number];
+
 export const VIEW_IDS = [
   'dashboard',
   'workspace',
@@ -29,6 +32,7 @@ export interface AppPreferences {
   theme: ThemeId;
   locale: LocaleId;
   activeView: ViewId;
+  permissionMode: PermissionMode;
   drawerOpen: boolean;
   sidebarSize: number;
   drawerSize: number;
@@ -38,6 +42,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   theme: 'cyber-emerald',
   locale: 'en',
   activeView: 'dashboard',
+  permissionMode: 'auto-edit',
   drawerOpen: true,
   sidebarSize: 22,
   drawerSize: 30
@@ -62,6 +67,9 @@ export interface AgentsAPI {
   getLogs: () => Promise<AgentLogEntry[]>;
   clearLogs: () => Promise<void>;
   listFiles: (agentId: string) => Promise<WorkspaceFileEntry[]>;
+  readFile: (agentId: string, relativePath: string) => Promise<{ path: string; content: string; lines: number }>;
+  writeFile: (agentId: string, relativePath: string, content: string) => Promise<{ path: string; bytes: number }>;
+  runTerminal: (agentId: string, command: string) => Promise<{ ok: boolean; output: string }>;
   selectWorkspace: (agentId: string) => Promise<AgentSnapshot | null>;
   onStateChanged: (listener: (snapshot: AgentSnapshot) => void) => () => void;
   onLog: (listener: (entry: AgentLogEntry) => void) => () => void;
@@ -93,6 +101,10 @@ export function isViewId(value: unknown): value is ViewId {
   return typeof value === 'string' && (VIEW_IDS as readonly string[]).includes(value);
 }
 
+export function isPermissionMode(value: unknown): value is PermissionMode {
+  return typeof value === 'string' && (PERMISSION_MODES as readonly string[]).includes(value);
+}
+
 export function sanitizePreferencesPatch(input: unknown): Partial<AppPreferences> {
   if (typeof input !== 'object' || input === null) {
     throw new Error('Invalid preferences patch: expected an object');
@@ -120,6 +132,13 @@ export function sanitizePreferencesPatch(input: unknown): Partial<AppPreferences
       throw new Error(`Invalid view id: ${String(record.activeView)}`);
     }
     patch.activeView = record.activeView;
+  }
+
+  if ('permissionMode' in record) {
+    if (!isPermissionMode(record.permissionMode)) {
+      throw new Error(`Invalid permissionMode: ${String(record.permissionMode)}`);
+    }
+    patch.permissionMode = record.permissionMode;
   }
 
   if ('drawerOpen' in record) {

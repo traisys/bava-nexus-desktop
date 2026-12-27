@@ -49,6 +49,19 @@ const bavaNexusApi: BavaNexusAPI = {
     clearLogs: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.AGENTS_CLEAR_LOGS),
     listFiles: (agentId: string): Promise<WorkspaceFileEntry[]> =>
       ipcRenderer.invoke(IPC_CHANNELS.AGENTS_LIST_FILES, agentId),
+    readFile: (
+      agentId: string,
+      relativePath: string
+    ): Promise<{ path: string; content: string; lines: number }> =>
+      ipcRenderer.invoke(IPC_CHANNELS.AGENTS_READ_FILE, agentId, relativePath),
+    writeFile: (
+      agentId: string,
+      relativePath: string,
+      content: string
+    ): Promise<{ path: string; bytes: number }> =>
+      ipcRenderer.invoke(IPC_CHANNELS.AGENTS_WRITE_FILE, agentId, relativePath, content),
+    runTerminal: (agentId: string, command: string): Promise<{ ok: boolean; output: string }> =>
+      ipcRenderer.invoke(IPC_CHANNELS.AGENTS_RUN_TERMINAL, agentId, command),
     selectWorkspace: (agentId: string): Promise<AgentSnapshot | null> =>
       ipcRenderer.invoke(IPC_CHANNELS.AGENTS_SELECT_WORKSPACE, agentId),
     onStateChanged: (listener: (snapshot: AgentSnapshot) => void): (() => void) => {

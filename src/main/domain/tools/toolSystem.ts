@@ -1,6 +1,10 @@
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import type { ToolRiskTier } from '@shared/agentTypes';
 import { redactSecrets } from '../security/sandboxGuard';
 import { WorkspaceManager } from '../workspace/workspaceManager';
+
+const execFileAsync = promisify(execFile);
 
 export interface ToolExecutionContext {
   agentId: string;
@@ -117,11 +121,30 @@ export class ToolSystem {
       execute: async (ctx, args) => {
         const relPath = requireStringArg(args, 'path');
         const file = this.workspaceManager.readFile(ctx.agentId, relPath);
-        const snippet = file.content.split(/\r?\n/).slice(0, 20).join('\n');
+        const snippet = file.content.split(/\r?\n/).slice(0, 250).join('\n').slice(0, 16_000);
         return {
           ok: true,
           summary: `Read ${file.path} (${file.lines} lines)`,
           output: snippet
+        };
+      }
+    });
+
+    this.register({
+      name: 'search_files',
+      description: 'Search text across files inside the sandboxed agent workspace',
+      riskTier: 'read-only',
+      formatPreview: (args) => `search_files("${optionalStringArg(args, 'query', '')}")`,
+      execute: async (ctx, args) => {
+        const query = requireStringArg(args, 'query');
+        const matches = this.workspaceManager.searchFiles(ctx.agentId, query, 30);
+        const formatted = matches
+          .map((m) => `${m.path}:${m.line}: ${m.preview}`)
+          .join('\n');
+        return {
+          ok: true,
+          summary: `Found ${matches.length} match(es) for "${query}"`,
+          output: formatted || '(no matches)'
         };
       }
     });
@@ -133,26 +156,53 @@ export class ToolSystem {
       formatPreview: (args) => `write_file(${optionalStringArg(args, 'path', '')})`,
       execute: async (ctx, args) => {
         const relPath = requireStringArg(args, 'path');
-        const content = requireStringArg(args, 'content');
-        const written = this.workspaceManager.writeFile(ctx.agentId, relPath, content);
-        return {
-          ok: true,
-          summary: `Wrote ${written.path} (${written.bytes} bytes)`,
-          output: `Saved ${written.path}`
-        };
+        const content = optionalStringArg(args, 'content', '');
+        this.workspaceManager.acquireWriteLock(ctx.agentId);
+        try {
+          const written = this.workspaceManager.writeFile(ctx.agentId, relPath, content);
+          return {
+            ok: true,
+            summary: `Wrote ${written.path} (${written.bytes} bytes)`,
+            output: `Saved ${written.path} (${written.bytes} bytes)`
+          };
+        } finally {
+          this.workspaceManager.releaseWriteLock(ctx.agentId);
+        }
+      }
+    });
+
+    this.register({
+      name: 'delete_file',
+      description: 'Delete a single file inside the sandboxed agent workspace',
+      riskTier: 'write',
+      formatPreview: (args) => `delete_file(${optionalStringArg(args, 'path', '')})`,
+      execute: async (ctx, args) => {
+        const relPath = requireStringArg(args, 'path');
+        this.workspaceManager.acquireWriteLock(ctx.agentId);
+        try {
+          const removed = this.workspaceManager.deleteFile(ctx.agentId, relPath);
+          return {
+            ok: true,
+            summary: `Deleted ${removed.path}`,
+            output: `Deleted ${removed.path}`
+          };
+        } finally {
+          this.workspaceManager.releaseWriteLock(ctx.agentId);
+        }
       }
     });
 
     this.register({
       name: 'run_shell',
-      description: 'Execute an approved workspace verification command',
+      description: 'Execute an approved PowerShell command inside the agent workspace root',
       riskTier: 'exec',
       formatPreview: (args) => optionalStringArg(args, 'command', 'npm test'),
       execute: async (ctx, args) => {
         const command = requireStringArg(args, 'command');
+        const cwd = this.workspaceManager.getWorkspaceRoot(ctx.agentId);
         if (ctx.sandboxMode) {
           const simulatedOutput = [
-            `PS ${this.workspaceManager.getWorkspaceRoot(ctx.agentId)}> ${command}`,
+            `PS ${cwd}> ${command}`,
             '[Sandbox Runner] Executing approved command in isolated simulation...',
             '✓ [sandbox] security.guard › workspace path boundary verified (18ms)',
             '✓ [sandbox] tool.system › schema validation passed (12ms)',
@@ -166,11 +216,37 @@ export class ToolSystem {
           };
         }
 
-        return {
-          ok: false,
-          summary: 'Live host shell execution is deferred to Phase 5 (node-pty)',
-          output: 'Enable Sandbox Mode or wait for Phase 5 live PTY execution.'
-        };
+        this.workspaceManager.acquireWriteLock(ctx.agentId);
+        try {
+          const shellBin = process.platform === 'win32' ? 'powershell.exe' : 'sh';
+          const shellArgs =
+            process.platform === 'win32'
+              ? ['-NoProfile', '-NonInteractive', '-Command', command]
+              : ['-c', command];
+          const { stdout, stderr } = await execFileAsync(shellBin, shellArgs, {
+            cwd,
+            timeout: 30_000,
+            maxBuffer: 512 * 1024
+          });
+          const combined = [stdout.trim(), stderr.trim()].filter(Boolean).join('\n');
+          return {
+            ok: true,
+            summary: `Executed "${command}" in ${cwd}`,
+            output: combined ? `PS ${cwd}> ${command}\n${combined}` : `PS ${cwd}> ${command}\n(completed with no output)`
+          };
+        } catch (err) {
+          const e = err as { stdout?: string; stderr?: string; message?: string };
+          const combined = [e.stdout?.trim(), e.stderr?.trim(), e.message?.trim()]
+            .filter(Boolean)
+            .join('\n');
+          return {
+            ok: false,
+            summary: `Command failed: "${command}"`,
+            output: `PS ${cwd}> ${command}\n${combined || 'Command exited with non-zero status.'}`
+          };
+        } finally {
+          this.workspaceManager.releaseWriteLock(ctx.agentId);
+        }
       }
     });
   }

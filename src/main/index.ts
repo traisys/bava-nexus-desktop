@@ -6,6 +6,7 @@ import { IPC_CHANNELS } from '@shared/ipc';
 import { AgentManager } from './domain/agent-manager/agentManager';
 import { ChatService } from './domain/chat/chatService';
 import { ModelProviderGateway } from './domain/providers/modelProviderGateway';
+import { policyFromPermissionMode } from './domain/security/sandboxGuard';
 import { ElectronSecretCipher } from './domain/security/secretStore';
 import { registerIpcHandlers } from './ipc/registerIpc';
 import { ChatRepository } from './storage/chatRepo';
@@ -159,7 +160,8 @@ async function bootstrap(): Promise<void> {
   const workspacesBaseDir = path.join(app.getPath('userData'), 'workspaces');
   const agentManager = new AgentManager({
     workspaceRoot: workspacesBaseDir,
-    provider: providerGateway
+    provider: providerGateway,
+    policy: policyFromPermissionMode(initialPrefs.permissionMode)
   });
 
   // Sync persisted agent model labels on startup
