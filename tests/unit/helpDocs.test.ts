@@ -24,9 +24,10 @@ describe('Help & Docs Center (Phase 3.5)', () => {
     }
   });
 
-  it('tracks Phase 4 as the current roadmap milestone', () => {
-    const current = BLUEPRINT_PHASES.filter((phase) => phase.status === 'current');
-    expect(current.map((p) => p.id)).toEqual(['phase-4']);
+  it('marks Phase 0 through Phase 4 as completed roadmap milestones', () => {
+    const doneIds = BLUEPRINT_PHASES.filter((phase) => phase.status === 'done').map((p) => p.id);
+    expect(doneIds).toContain('phase-3-5');
+    expect(doneIds).toContain('phase-4');
   });
 
   it('parses headings, code blocks, lists, blockquotes, and tables safely', () => {
