@@ -18,11 +18,7 @@ import {
   Typography
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
-import {
-  estimateProviderCostUsd,
-  extractProviderIdFromModelLabel,
-  formatUsdCost
-} from '@shared/providerTypes';
+import { formatUsdCost } from '@shared/providerTypes';
 import { useI18n } from '../i18n/I18nProvider';
 import type { TranslationKey } from '../i18n/en';
 import { useAppState } from '../state/AppStateProvider';
@@ -171,14 +167,8 @@ export function DashboardView(): ReactElement {
       : FLEET_ROWS;
 
   const totalTokens = agents.reduce((sum, a) => sum + a.tokensUsed, 0);
-  const estimatedCostUsd = agents.reduce((sum, a) => {
-    const providerId = extractProviderIdFromModelLabel(a.model);
-    return sum + estimateProviderCostUsd(providerId, a.tokensUsed);
-  }, 0);
-  const hasLiveCloudAgents = agents.some((a) => {
-    const providerId = extractProviderIdFromModelLabel(a.model);
-    return providerId !== 'sandbox' && providerId !== 'custom';
-  });
+  const estimatedCostUsd = agents.reduce((sum, a) => sum + (a.estimatedCostUsd ?? 0), 0);
+  const hasLiveCloudCost = estimatedCostUsd > 0;
 
   const filteredTasks =
     filter === 'all' ? RECENT_TASKS : RECENT_TASKS.filter((task) => task.category === filter);
@@ -205,7 +195,7 @@ export function DashboardView(): ReactElement {
     {
       label: t('dashboard.kpi.estimatedCost'),
       value: formatUsdCost(estimatedCostUsd),
-      meta: hasLiveCloudAgents
+      meta: hasLiveCloudCost
         ? t('dashboard.kpi.estimatedCostLiveMeta')
         : t('dashboard.kpi.estimatedCostMeta'),
       icon: <MonetizationOnOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />

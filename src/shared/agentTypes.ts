@@ -53,6 +53,7 @@ export interface AgentSnapshot {
   workspaceRoot: string;
   status: AgentStatus;
   tokensUsed: number;
+  estimatedCostUsd: number;
   stepsCompleted: number;
   messages: AgentMessage[];
   pendingApproval: PendingApproval | null;

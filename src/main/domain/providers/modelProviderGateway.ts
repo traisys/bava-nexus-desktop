@@ -86,6 +86,10 @@ export class ModelProviderGateway implements ModelProvider {
     return this.repo.getAssignment(agentId).providerId === 'sandbox';
   }
 
+  getAgentProviderId(agentId: string): ProviderId {
+    return this.repo.getAssignment(agentId).providerId;
+  }
+
   /**
    * Routes an agent step strictly to its assigned provider.
    * Enforces No Silent Paid Fallback: if the assigned provider (e.g. sandbox or local custom)

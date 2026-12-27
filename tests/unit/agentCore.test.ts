@@ -182,4 +182,46 @@ describe('AgentCore & AgentManager lifecycle (Sandbox Mode)', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('tracks estimatedCostUsd strictly from actual provider requests, ignoring seeded demo tokens and provider switches', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bavanexus-cost-'));
+    let activeProviderId = 'openai';
+
+    const mockCloudProvider: ModelProvider = {
+      id: 'gateway-mock',
+      label: 'Gateway Mock',
+      isSandbox: false,
+      getAgentProviderId: () => activeProviderId,
+      planNextStep: async () => ({
+        assistantText: 'Done',
+        done: true,
+        tokensUsed: 100_000
+      })
+    };
+
+    try {
+      const manager = new AgentManager({
+        workspaceRoot: tmpDir,
+        provider: mockCloudProvider
+      });
+
+      // Before any real request, cost must be $0.00 despite seeded demo tokens
+      expect(manager.getSnapshot('coding').tokensUsed).toBeGreaterThan(0);
+      expect(manager.getSnapshot('coding').estimatedCostUsd).toBe(0);
+
+      // Run a real request on openai -> cost accumulates
+      manager.sendInstruction('coding', 'Compute cost');
+      const afterCloud = await manager.waitForAgent('coding');
+      expect(afterCloud.estimatedCostUsd).toBeGreaterThan(0);
+      const recordedCost = afterCloud.estimatedCostUsd;
+
+      // Switching back to sandbox must NOT erase previously incurred cloud cost
+      activeProviderId = 'sandbox';
+      manager.sendInstruction('coding', 'Follow-up in sandbox');
+      const afterSandbox = await manager.waitForAgent('coding');
+      expect(afterSandbox.estimatedCostUsd).toBe(recordedCost);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

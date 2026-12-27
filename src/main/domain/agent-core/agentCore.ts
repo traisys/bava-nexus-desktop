@@ -7,6 +7,7 @@ import type {
   ApprovalDecision,
   PendingApproval
 } from '@shared/agentTypes';
+import { estimateProviderCostUsd, isProviderId } from '@shared/providerTypes';
 import type { ModelProvider, ToolStepObservation } from '../providers/types';
 import {
   DEFAULT_TOOL_POLICY,
@@ -52,6 +53,7 @@ export class AgentCore {
   private readonly runTimeoutMs: number;
   private status: AgentStatus = 'idle';
   private tokensUsed: number;
+  private estimatedCostUsd = 0;
   private stepsCompleted = 0;
   private messages: AgentMessage[];
   private pendingApproval: PendingApproval | null = null;
@@ -101,6 +103,7 @@ export class AgentCore {
       workspaceRoot: this.config.workspaceRoot,
       status: this.status,
       tokensUsed: this.tokensUsed,
+      estimatedCostUsd: this.estimatedCostUsd,
       stepsCompleted: this.stepsCompleted,
       messages: [...this.messages],
       pendingApproval: this.pendingApproval ? { ...this.pendingApproval } : null
@@ -250,6 +253,14 @@ export class AgentCore {
         }
 
         this.tokensUsed += plan.tokensUsed;
+        const activeProviderRaw = this.provider.getAgentProviderId
+          ? this.provider.getAgentProviderId(this.config.id)
+          : this.provider.isSandbox
+            ? 'sandbox'
+            : this.provider.id;
+        if (isProviderId(activeProviderRaw)) {
+          this.estimatedCostUsd += estimateProviderCostUsd(activeProviderRaw, plan.tokensUsed);
+        }
         this.stepsCompleted += 1;
 
         if (!plan.toolCall) {
