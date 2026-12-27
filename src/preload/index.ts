@@ -5,6 +5,13 @@ import type {
   ApprovalDecision,
   WorkspaceFileEntry
 } from '@shared/agentTypes';
+import type {
+  ChatMessage,
+  ChatRegenerateInput,
+  ChatSendInput,
+  ChatSession,
+  ChatTurnResult
+} from '@shared/chatTypes';
 import { IPC_CHANNELS } from '@shared/ipc';
 import type {
   AgentModelAssignment,
@@ -73,6 +80,21 @@ const bavaNexusApi: BavaNexusAPI = {
       ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_GET_ASSIGNMENTS),
     setAssignment: (assignment: AgentModelAssignment): Promise<AgentModelAssignment> =>
       ipcRenderer.invoke(IPC_CHANNELS.PROVIDERS_SET_ASSIGNMENT, assignment)
+  },
+  chat: {
+    listSessions: (): Promise<ChatSession[]> => ipcRenderer.invoke(IPC_CHANNELS.CHAT_LIST_SESSIONS),
+    createSession: (providerId?: ProviderId, model?: string): Promise<ChatSession> =>
+      ipcRenderer.invoke(IPC_CHANNELS.CHAT_CREATE_SESSION, providerId, model),
+    deleteSession: (sessionId: string): Promise<void> =>
+      ipcRenderer.invoke(IPC_CHANNELS.CHAT_DELETE_SESSION, sessionId),
+    getMessages: (sessionId: string): Promise<ChatMessage[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.CHAT_GET_MESSAGES, sessionId),
+    sendMessage: (input: ChatSendInput): Promise<ChatTurnResult> =>
+      ipcRenderer.invoke(IPC_CHANNELS.CHAT_SEND_MESSAGE, input),
+    regenerateLast: (input: ChatRegenerateInput): Promise<ChatTurnResult> =>
+      ipcRenderer.invoke(IPC_CHANNELS.CHAT_REGENERATE_LAST, input),
+    clearSession: (sessionId: string): Promise<ChatTurnResult> =>
+      ipcRenderer.invoke(IPC_CHANNELS.CHAT_CLEAR_SESSION, sessionId)
   }
 };
 

@@ -17,5 +17,12 @@ export const IPC_CHANNELS = {
   PROVIDERS_CLEAR_KEY: 'bavanexus:providers:clearKey',
   PROVIDERS_TEST_CONNECTION: 'bavanexus:providers:testConnection',
   PROVIDERS_GET_ASSIGNMENTS: 'bavanexus:providers:getAssignments',
-  PROVIDERS_SET_ASSIGNMENT: 'bavanexus:providers:setAssignment'
+  PROVIDERS_SET_ASSIGNMENT: 'bavanexus:providers:setAssignment',
+  CHAT_LIST_SESSIONS: 'bavanexus:chat:listSessions',
+  CHAT_CREATE_SESSION: 'bavanexus:chat:createSession',
+  CHAT_DELETE_SESSION: 'bavanexus:chat:deleteSession',
+  CHAT_GET_MESSAGES: 'bavanexus:chat:getMessages',
+  CHAT_SEND_MESSAGE: 'bavanexus:chat:sendMessage',
+  CHAT_REGENERATE_LAST: 'bavanexus:chat:regenerateLast',
+  CHAT_CLEAR_SESSION: 'bavanexus:chat:clearSession'
 } as const;

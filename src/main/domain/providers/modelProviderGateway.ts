@@ -6,10 +6,11 @@ import type {
 } from '@shared/providerTypes';
 import { redactSecrets } from '../security/sandboxGuard';
 import { ProvidersRepository } from '../../storage/providersRepo';
-import { runAnthropicStep, testAnthropicConnection } from './adapters/anthropicAdapter';
-import { runGeminiStep, testGeminiConnection } from './adapters/geminiAdapter';
+import { runAnthropicChat, runAnthropicStep, testAnthropicConnection } from './adapters/anthropicAdapter';
+import { runGeminiChat, runGeminiStep, testGeminiConnection } from './adapters/geminiAdapter';
 import type { AdapterCallContext, FetchLike } from './adapters/httpClient';
 import {
+  runOpenAiCompatibleChat,
   runOpenAiCompatibleStep,
   testOpenAiCompatibleConnection
 } from './adapters/openAiCompatibleAdapter';
@@ -136,6 +137,87 @@ export class ModelProviderGateway implements ModelProvider {
         `${config.name} call failed (no silent fallback): ${msg}`,
         config.id
       );
+    }
+  }
+
+  async completeChat(
+    providerId: ProviderId,
+    model: string,
+    messages: Array<{ role: 'user' | 'assistant'; content: string }>,
+    timeoutMs = 60_000
+  ): Promise<{ content: string; tokensUsed: number }> {
+    if (providerId === 'sandbox') {
+      const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+      const turnCount = messages.filter((m) => m.role === 'user').length;
+      return {
+        content: [
+          `### Sandbox Chat Response *(Turn #${turnCount})*`,
+          '',
+          `Received your prompt: **${lastUser}**`,
+          '',
+          '- Running in **Sandbox Mode** (`$0.00` spend, zero API keys required).',
+          '- Switch the provider selector below to **Google Gemini**, **OpenAI**, **Claude**, **NVIDIA NIM**, **OpenRouter**, or **Custom (Ollama)** to converse with a live model.'
+        ].join('\n'),
+        tokensUsed: 96 + Math.min(300, lastUser.length)
+      };
+    }
+
+    const config = this.repo.getConfig(providerId);
+    if (!config.enabled) {
+      throw new ProviderGatewayError(
+        `Provider "${config.name}" is disabled. Enable it in Models & Providers before sending live chat messages (no silent fallback allowed).`,
+        config.id
+      );
+    }
+
+    const apiKey = this.repo.getDecryptedApiKey(config.id);
+    if (config.requiresApiKey && !apiKey) {
+      throw new ProviderGatewayError(
+        `Provider "${config.name}" requires an API key. Save an encrypted key in Models & Providers first.`,
+        config.id
+      );
+    }
+
+    if (!config.baseUrl) {
+      throw new ProviderGatewayError(
+        `Provider "${config.name}" has no base URL configured.`,
+        config.id
+      );
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    const ctx: AdapterCallContext = {
+      baseUrl: config.baseUrl,
+      model: model || config.model,
+      apiKey,
+      providerId: config.id,
+      fetchFn: this.fetchFn
+    };
+
+    try {
+      switch (config.id) {
+        case 'gemini':
+          return await runGeminiChat(ctx, messages, controller.signal);
+        case 'claude':
+          return await runAnthropicChat(ctx, messages, controller.signal);
+        case 'openai':
+        case 'nvidia':
+        case 'openrouter':
+        case 'custom':
+          return await runOpenAiCompatibleChat(ctx, messages, controller.signal);
+        default:
+          return { content: 'Unsupported provider.', tokensUsed: 0 };
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new ProviderGatewayError(
+        `${config.name} chat failed (no silent fallback): ${msg}`,
+        config.id
+      );
+    } finally {
+      clearTimeout(timer);
     }
   }
 

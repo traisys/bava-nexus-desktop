@@ -4,10 +4,12 @@ import { parseMarkdownBlocks } from '@renderer/components/MarkdownViewer';
 import { BLUEPRINT_DOCS, BLUEPRINT_PHASES } from '@renderer/data/blueprintDocs';
 
 describe('Help & Docs Center (Phase 3.5)', () => {
-  it('registers help as the 7th view and accepts it in preference patches', () => {
+  it('registers help as a valid view and accepts it in preference patches', () => {
     expect(VIEW_IDS).toContain('help');
-    expect(VIEW_IDS.length).toBe(7);
+    expect(VIEW_IDS).toContain('chat');
+    expect(VIEW_IDS.length).toBe(8);
     expect(sanitizePreferencesPatch({ activeView: 'help' })).toEqual({ activeView: 'help' });
+    expect(sanitizePreferencesPatch({ activeView: 'chat' })).toEqual({ activeView: 'chat' });
   });
 
   it('bundles all curated engineering blueprint markdown documents', () => {

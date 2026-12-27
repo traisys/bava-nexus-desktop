@@ -603,7 +603,13 @@ export function ModelsProvidersView(): ReactElement {
                         : t('providers.dialog.apiKeyPlaceholder')
                     }
                     value={formApiKey}
-                    onChange={(event) => setFormApiKey(event.target.value)}
+                    onChange={(event) => {
+                      const val = event.target.value;
+                      setFormApiKey(val);
+                      if (val.trim().length > 0 && !formEnabled) {
+                        setFormEnabled(true);
+                      }
+                    }}
                     inputProps={{ 'data-testid': 'provider-dialog-apikey' }}
                     helperText={t('providers.apiKeyEncrypted')}
                   />

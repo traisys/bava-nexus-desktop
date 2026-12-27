@@ -256,7 +256,7 @@ export function HelpDocsView(): ReactElement {
   ];
 
   const shortcuts = [
-    { label: t('settings.shortcut.views'), keys: '1 - 7' },
+    { label: t('settings.shortcut.views'), keys: '1 - 8' },
     { label: t('settings.shortcut.theme'), keys: 'Alt + T' },
     { label: t('settings.shortcut.locale'), keys: 'Alt + L' },
     { label: t('settings.shortcut.drawer'), keys: 'Ctrl + `' }

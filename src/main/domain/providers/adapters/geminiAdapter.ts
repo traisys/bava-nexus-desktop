@@ -61,6 +61,51 @@ export async function runGeminiStep(
   return buildFinalStepResult(text, tokens);
 }
 
+export async function runGeminiChat(
+  ctx: AdapterCallContext,
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>,
+  signal: AbortSignal
+): Promise<{ content: string; tokensUsed: number }> {
+  const url = `${ctx.baseUrl}/models/${encodeURIComponent(ctx.model)}:generateContent`;
+  const response = await ctx.fetchFn(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(ctx.apiKey ? { 'x-goog-api-key': ctx.apiKey } : {})
+    },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [
+          {
+            text: 'You are BavaNexus AI Assistant. Provide clear, accurate, well-structured Markdown answers.'
+          }
+        ]
+      },
+      contents: messages.map((msg) => ({
+        role: msg.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: msg.content }]
+      }))
+    }),
+    signal
+  });
+
+  const data = (await response.json().catch(() => ({}))) as GeminiResponse;
+  if (!response.ok) {
+    const detail = data.error?.message || `HTTP ${response.status} ${response.statusText}`;
+    throw new Error(`Gemini chat request failed: ${detail}`);
+  }
+
+  const text =
+    data.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text ?? '')
+      .join('\n') ?? '';
+
+  return {
+    content: text.trim() || 'Gemini returned an empty response.',
+    tokensUsed: Math.max(0, Math.round(data.usageMetadata?.totalTokenCount ?? 0))
+  };
+}
+
 export async function testGeminiConnection(
   ctx: AdapterCallContext,
   signal: AbortSignal

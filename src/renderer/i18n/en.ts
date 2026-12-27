@@ -15,6 +15,7 @@ export const en = {
   'nav.providers': 'Models & Providers',
   'nav.settings': 'Platform Settings',
   'nav.help': 'Help & Docs',
+  'nav.chat': 'AI Chat',
 
   // Status labels
   'status.active': 'Active',
@@ -250,7 +251,33 @@ export const en = {
   'help.blueprint.group.governance': 'Governance & Plan',
   'help.blueprint.group.architecture': 'Architecture & Design',
   'help.blueprint.group.specs': 'Specs & QA Reports',
-  'help.blueprint.sourceBadge': 'Source Doc · EN'
+  'help.blueprint.sourceBadge': 'Source Doc · EN',
+
+  // General AI Chat View (Phase 4.5)
+  'chat.title': 'General AI Chat',
+  'chat.subtitle': 'Direct multi-turn conversation powered by your configured Model Provider Gateway',
+  'chat.newChat': 'New Chat',
+  'chat.sessions': 'Conversations',
+  'chat.deleteSession': 'Delete conversation',
+  'chat.copyAll': 'Copy Full Chat',
+  'chat.copyQuestion': 'Copy question',
+  'chat.copyAnswer': 'Copy answer',
+  'chat.copied': 'Copied',
+  'chat.regenerate': 'Regenerate answer',
+  'chat.clear': 'Clear',
+  'chat.send': 'Send',
+  'chat.thinking': 'Generating response...',
+  'chat.inputPlaceholder': 'Ask anything... (Enter to send, Shift+Enter for new line)',
+  'chat.enterHint': 'Enter to send · Shift+Enter for newline',
+  'chat.role.user': 'You',
+  'chat.role.assistant': 'BavaNexus AI',
+  'chat.emptyTitle': 'Start a direct AI conversation',
+  'chat.emptyDesc':
+    'Choose Sandbox Mode or any enabled provider below (Gemini, OpenAI, Claude, NVIDIA NIM, OpenRouter, or local Ollama).',
+  'chat.starter.1': 'Compare modular monolith vs microservices for a local-first Electron app',
+  'chat.starter.2': 'Explain how Electron safeStorage protects API keys on Windows',
+  'chat.starter.3': 'Draft a clean TypeScript interface for a multi-agent task queue',
+  'chat.starter.4': 'Summarize best practices for local RAG document chunking'
 } as const;
 
 export type TranslationKey = keyof typeof en;

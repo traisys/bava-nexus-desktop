@@ -66,6 +66,41 @@ export async function runOpenAiCompatibleStep(
   return buildFinalStepResult(content, tokens);
 }
 
+export async function runOpenAiCompatibleChat(
+  ctx: AdapterCallContext,
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>,
+  signal: AbortSignal
+): Promise<{ content: string; tokensUsed: number }> {
+  const url = `${ctx.baseUrl}/chat/completions`;
+  const response = await ctx.fetchFn(url, {
+    method: 'POST',
+    headers: buildHeaders(ctx),
+    body: JSON.stringify({
+      model: ctx.model,
+      messages: [
+        {
+          role: 'system',
+          content: 'You are BavaNexus AI Assistant. Provide clear, accurate, well-structured Markdown answers.'
+        },
+        ...messages
+      ],
+      temperature: 0.4
+    }),
+    signal
+  });
+
+  const data = (await response.json().catch(() => ({}))) as OpenAiChatResponse;
+  if (!response.ok) {
+    const detail = data.error?.message || `HTTP ${response.status} ${response.statusText}`;
+    throw new Error(`${ctx.providerId} chat request failed: ${detail}`);
+  }
+
+  return {
+    content: (data.choices?.[0]?.message?.content ?? '').trim() || 'Provider returned an empty response.',
+    tokensUsed: Math.max(0, Math.round(data.usage?.total_tokens ?? 0))
+  };
+}
+
 export async function testOpenAiCompatibleConnection(
   ctx: AdapterCallContext,
   signal: AbortSignal

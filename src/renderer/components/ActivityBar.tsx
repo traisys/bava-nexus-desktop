@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
+import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
 import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
@@ -49,6 +50,12 @@ const PRIMARY_ITEMS: NavItem[] = [
     labelKey: 'nav.providers',
     shortcut: '5',
     icon: <HubOutlinedIcon fontSize="small" />
+  },
+  {
+    id: 'chat',
+    labelKey: 'nav.chat',
+    shortcut: '8',
+    icon: <ForumOutlinedIcon fontSize="small" />
   }
 ];
 

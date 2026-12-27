@@ -58,6 +58,49 @@ export async function runAnthropicStep(
   return buildFinalStepResult(text, tokens);
 }
 
+export async function runAnthropicChat(
+  ctx: AdapterCallContext,
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>,
+  signal: AbortSignal
+): Promise<{ content: string; tokensUsed: number }> {
+  const url = `${ctx.baseUrl}/messages`;
+  const response = await ctx.fetchFn(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'anthropic-version': '2023-06-01',
+      ...(ctx.apiKey ? { 'x-api-key': ctx.apiKey } : {})
+    },
+    body: JSON.stringify({
+      model: ctx.model,
+      max_tokens: 2048,
+      system: 'You are BavaNexus AI Assistant. Provide clear, accurate, well-structured Markdown answers.',
+      messages: messages.map((msg) => ({ role: msg.role, content: msg.content }))
+    }),
+    signal
+  });
+
+  const data = (await response.json().catch(() => ({}))) as AnthropicResponse;
+  if (!response.ok) {
+    const detail = data.error?.message || `HTTP ${response.status} ${response.statusText}`;
+    throw new Error(`Anthropic chat request failed: ${detail}`);
+  }
+
+  const text =
+    data.content
+      ?.filter((block) => block.type === 'text')
+      .map((block) => block.text ?? '')
+      .join('\n') ?? '';
+
+  return {
+    content: text.trim() || 'Claude returned an empty response.',
+    tokensUsed: Math.max(
+      0,
+      Math.round((data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0))
+    )
+  };
+}
+
 export async function testAnthropicConnection(
   ctx: AdapterCallContext,
   signal: AbortSignal

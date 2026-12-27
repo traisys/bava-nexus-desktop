@@ -4,6 +4,7 @@ import type {
   ApprovalDecision,
   WorkspaceFileEntry
 } from './agentTypes';
+import type { ChatAPI } from './chatTypes';
 import type { ProvidersAPI } from './providerTypes';
 
 export const THEME_IDS = ['cyber-emerald', 'deep-indigo', 'titanium-slate'] as const;
@@ -19,7 +20,8 @@ export const VIEW_IDS = [
   'knowledge',
   'providers',
   'settings',
-  'help'
+  'help',
+  'chat'
 ] as const;
 export type ViewId = (typeof VIEW_IDS)[number];
 
@@ -75,6 +77,7 @@ export interface BavaNexusAPI {
   };
   agents: AgentsAPI;
   providers: ProvidersAPI;
+  chat: ChatAPI;
 }
 
 export function isThemeId(value: unknown): value is ThemeId {

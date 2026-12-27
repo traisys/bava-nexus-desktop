@@ -17,6 +17,7 @@ export const cs: Record<TranslationKey, string> = {
   'nav.providers': 'Modely a poskytovatelé',
   'nav.settings': 'Nastavení platformy',
   'nav.help': 'Nápověda a dokumentace',
+  'nav.chat': 'AI Chat',
 
   // Status labels
   'status.active': 'Aktivní',
@@ -252,5 +253,31 @@ export const cs: Record<TranslationKey, string> = {
   'help.blueprint.group.governance': 'Řízení a plán',
   'help.blueprint.group.architecture': 'Architektura a design',
   'help.blueprint.group.specs': 'Specifikace a QA reporty',
-  'help.blueprint.sourceBadge': 'Zdrojový dokument · EN'
+  'help.blueprint.sourceBadge': 'Zdrojový dokument · EN',
+
+  // General AI Chat View (Phase 4.5)
+  'chat.title': 'Obecný AI Chat',
+  'chat.subtitle': 'Přímá konverzace poháněná vaší bránou Model Provider Gateway',
+  'chat.newChat': 'Nový chat',
+  'chat.sessions': 'Konverzace',
+  'chat.deleteSession': 'Smazat konverzaci',
+  'chat.copyAll': 'Kopírovat celý chat',
+  'chat.copyQuestion': 'Kopírovat dotaz',
+  'chat.copyAnswer': 'Kopírovat odpověď',
+  'chat.copied': 'Zkopírováno',
+  'chat.regenerate': 'Vygenerovat znovu',
+  'chat.clear': 'Vymazat',
+  'chat.send': 'Odeslat',
+  'chat.thinking': 'Generuji odpověď...',
+  'chat.inputPlaceholder': 'Zeptejte se na cokoliv... (Enter odešle, Shift+Enter nový řádek)',
+  'chat.enterHint': 'Enter odešle · Shift+Enter nový řádek',
+  'chat.role.user': 'Vy',
+  'chat.role.assistant': 'BavaNexus AI',
+  'chat.emptyTitle': 'Začněte přímou AI konverzaci',
+  'chat.emptyDesc':
+    'Vyberte Sandbox režim nebo libovolného povoleného poskytovatele níže (Gemini, OpenAI, Claude, NVIDIA NIM, OpenRouter nebo lokální Ollama).',
+  'chat.starter.1': 'Porovnej modulární monolit a mikroslužby pro lokální Electron aplikaci',
+  'chat.starter.2': 'Vysvětli, jak Electron safeStorage chrání API klíče ve Windows',
+  'chat.starter.3': 'Navrhni čisté TypeScript rozhraní pro frontu úloh multi-agentního systému',
+  'chat.starter.4': 'Shrň osvědčené postupy pro chunking dokumentů v lokálním RAG'
 };

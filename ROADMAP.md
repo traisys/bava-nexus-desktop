@@ -96,6 +96,20 @@ Each phase delivers a concrete, verifiable vertical slice with automated tests a
 
 ---
 
+## Phase 4.5 — General AI Chat (`v0.3.1`)
+**Goal:** Deliver a dedicated, model-agnostic **General Chat** workspace separate from specialized agent IDE workflows, directly powered by the Phase 4 Model Provider Gateway.
+
+- **Deliverables:**
+  - 8th Activity Bar view (**AI Chat**, shortcut `8`) with multi-session sidebar and SQLite persistence
+  - Full standard chat controls: copy question, copy answer, regenerate last answer, copy entire chat transcript (Markdown), clear/delete sessions
+  - Bottom composer with live **Provider & Model** switcher (`Sandbox`, `OpenAI`, `Gemini`, `Claude`, `NVIDIA NIM`, `OpenRouter`, `Custom`)
+  - Markdown-rendered responses (`MarkdownViewer`) and clickable starter prompt chips (foundation for future Prompt Library)
+  - Unit & Playwright E2E tests verifying multi-turn chat, regeneration, provider switching, and SQLite persistence
+- **Definition of Done:**
+  - Users can chat directly with Sandbox Mode or any enabled live provider, copy/regenerate messages, switch models in-place, and retain chat history across restarts in both `EN` / `CS` and all 3 themes.
+
+---
+
 ## Phase 5 — Specialized Agents & Tool System (`v0.4.0`)
 **Goal:** Deliver practical multi-agent capabilities backed by a schema-driven Tool System.
 

@@ -5,6 +5,7 @@ import type {
   ApprovalDecision,
   WorkspaceFileEntry
 } from '@shared/agentTypes';
+import type { ChatMessage, ChatSession, ChatTurnResult } from '@shared/chatTypes';
 import { IPC_CHANNELS } from '@shared/ipc';
 import {
   isProviderId,
@@ -14,6 +15,7 @@ import {
 } from '@shared/providerTypes';
 import type { AppPreferences, PlatformInfo } from '@shared/types';
 import { AgentManager } from '../domain/agent-manager/agentManager';
+import { ChatService } from '../domain/chat/chatService';
 import { ModelProviderGateway } from '../domain/providers/modelProviderGateway';
 import { PreferencesRepository } from '../storage/preferencesRepo';
 
@@ -34,7 +36,8 @@ function assertDecision(value: unknown): ApprovalDecision {
 export function registerIpcHandlers(
   preferencesRepo: PreferencesRepository,
   agentManager: AgentManager,
-  providerGateway: ModelProviderGateway
+  providerGateway: ModelProviderGateway,
+  chatService: ChatService
 ): void {
   ipcMain.handle(IPC_CHANNELS.PREFERENCES_GET, (): AppPreferences => {
     return preferencesRepo.get();
@@ -144,4 +147,41 @@ export function registerIpcHandlers(
       return saved;
     }
   );
+
+  ipcMain.handle(IPC_CHANNELS.CHAT_LIST_SESSIONS, (): ChatSession[] => {
+    return chatService.listSessions();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.CHAT_CREATE_SESSION,
+    (_event, providerId?: unknown, model?: unknown): ChatSession => {
+      return chatService.createSession(providerId, model);
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.CHAT_DELETE_SESSION, (_event, sessionId: unknown): void => {
+    chatService.deleteSession(assertNonEmptyString(sessionId, 'sessionId'));
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CHAT_GET_MESSAGES, (_event, sessionId: unknown): ChatMessage[] => {
+    return chatService.getMessages(assertNonEmptyString(sessionId, 'sessionId'));
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.CHAT_SEND_MESSAGE,
+    (_event, input: unknown): Promise<ChatTurnResult> => {
+      return chatService.sendMessage(input);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.CHAT_REGENERATE_LAST,
+    (_event, input: unknown): Promise<ChatTurnResult> => {
+      return chatService.regenerateLast(input);
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.CHAT_CLEAR_SESSION, (_event, sessionId: unknown): ChatTurnResult => {
+    return chatService.clearSession(assertNonEmptyString(sessionId, 'sessionId'));
+  });
 }

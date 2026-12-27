@@ -4,9 +4,11 @@ import { app, BrowserWindow } from 'electron';
 import type { ThemeId } from '@shared/types';
 import { IPC_CHANNELS } from '@shared/ipc';
 import { AgentManager } from './domain/agent-manager/agentManager';
+import { ChatService } from './domain/chat/chatService';
 import { ModelProviderGateway } from './domain/providers/modelProviderGateway';
 import { ElectronSecretCipher } from './domain/security/secretStore';
 import { registerIpcHandlers } from './ipc/registerIpc';
+import { ChatRepository } from './storage/chatRepo';
 import { BavaDatabase } from './storage/database';
 import { PreferencesRepository } from './storage/preferencesRepo';
 import { ProvidersRepository } from './storage/providersRepo';
@@ -140,6 +142,8 @@ async function bootstrap(): Promise<void> {
   const secretCipher = new ElectronSecretCipher();
   const providersRepo = new ProvidersRepository(database, secretCipher);
   const providerGateway = new ModelProviderGateway(providersRepo);
+  const chatRepo = new ChatRepository(database);
+  const chatService = new ChatService(chatRepo, providerGateway);
 
   const workspacesBaseDir = path.join(app.getPath('userData'), 'workspaces');
   const agentManager = new AgentManager({
@@ -159,7 +163,7 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  registerIpcHandlers(preferencesRepo, agentManager, providerGateway);
+  registerIpcHandlers(preferencesRepo, agentManager, providerGateway, chatService);
   updateSplashProgress(splash, 68, 'Initializing Agent Core & Sandbox Guard...');
 
   const mainWindow = createMainWindow(initialPrefs.theme, skipSplash);

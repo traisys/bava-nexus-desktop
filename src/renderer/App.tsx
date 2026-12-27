@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell';
 import { useAppState } from './state/AppStateProvider';
 import { AgentWorkspaceView } from './views/AgentWorkspaceView';
 import { DashboardView } from './views/DashboardView';
+import { GeneralChatView } from './views/GeneralChatView';
 import { HelpDocsView } from './views/HelpDocsView';
 import { KnowledgeRagView } from './views/KnowledgeRagView';
 import { ModelsProvidersView } from './views/ModelsProvidersView';
@@ -28,6 +29,8 @@ export function App(): ReactElement {
         return <SettingsView />;
       case 'help':
         return <HelpDocsView />;
+      case 'chat':
+        return <GeneralChatView />;
     }
   };
 
