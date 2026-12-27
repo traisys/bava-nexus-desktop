@@ -12,10 +12,11 @@ BavaNexus treats Large Language Models not as simple chat windows, but as reason
 
 - **Multi-Agent Execution:** Run multiple specialized agents in parallel (`Coding`, `Workspace`, `Knowledge/RAG`, `Research`, `QA/Tester`) with independent state, models, and workspaces.
 - **Zero-Key Sandbox Mode:** Built-in simulated provider so reviewers and users can explore full agent workflows, tool calls, security approvals, and logs immediately without configuring API keys.
-- **Model Provider Gateway:** Unified access to **OpenAI**, **Google Gemini**, **Anthropic Claude**, and **Custom OpenAI-Compatible** endpoints (Ollama, LM Studio, OpenRouter).
-- **Tool System & Security Guardrails:** Strict workspace directory sandboxing, explicit user confirmation (`Approve` / `Deny`) for shell and destructive actions, encrypted API key storage, and secret-free logs.
-- **Local Knowledge & RAG:** Document ingestion (Markdown, TXT, PDF, DOCX, JSON), chunking, local vector indexing, and citation-backed semantic retrieval.
-- **Agent Orchestration:** Multi-stage sequential and parallel pipelines with structured artifact handoff between agents.
+- **Model Provider Gateway:** Unified access to **OpenAI**, **Google Gemini**, **Anthropic Claude**, **NVIDIA NIM**, **OpenRouter**, and **Custom OpenAI-Compatible** endpoints (Ollama, LM Studio, vLLM) with live API model discovery.
+- **General AI Chat:** Standalone multi-session chat powered directly by your configured Model Provider Gateway (SQLite history, copy/regenerate, live provider & model switcher).
+- **Tool System & Security Guardrails:** Strict workspace directory sandboxing (`SandboxGuard`), `WorkspaceWriteLock`, 3-tier access policies (`Strict`, `Auto-Edit`, `Full Auto`), explicit `Approve` / `Deny` gates, encrypted API key storage (`safeStorage`), and secret-free logs.
+- **Local Knowledge & RAG:** Zero-Python local document ingestion (`.md`, `.txt`, `.json`, `.csv`, `.pdf`, source code), overlapping chunking, TF-IDF citation-backed retrieval in SQLite, and reusable `rag_search` agent tool.
+- **Built-in Help & Docs Center:** Interactive FAQ, Agents & Tech guide, and bundled read-only Markdown viewer for the repository's own architecture & specs.
 - **Bilingual Desktop UI (`EN` / `CS`):** Instant runtime switching between **English** and **Czech**, paired with a 3-theme MUI engine (**Cyber Emerald**, **Deep Indigo**, **Titanium Slate**).
 
 ---
@@ -77,9 +78,19 @@ bava-nexus-desktop/
 
 ---
 
-## Current Status
+## Current Status — Public Preview (`v0.5.0`)
 
-- **Current Phase:** Phase 0 — Repository Governance, Architecture & QA Foundation (`v0.0.1-docs`)
-- **Next Milestone:** Phase 2 — Application Shell, Theme Engine & EN/CS Localization (`v0.1.0`)
+> **Active Development Notice:** BavaNexus Desktop is currently in **Public Preview (`v0.5.0`)**. Core desktop shell, Sandbox Mode, Model Provider Gateway, General AI Chat, live **Coding Agent** (with native tool calling, file editor, PowerShell runner, and 3-tier access policies), **Help & Docs**, and **Local Knowledge & RAG** are implemented and verified by **34 unit tests (`Vitest`)** and **6 Playwright Electron E2E suites**. Live agent workflows have been end-to-end verified primarily with **Google Gemini API** and **Offline Sandbox Mode**; Multi-Agent Orchestrator DAG execution (Phase 7) and QA Agent dogfooding (Phase 8) are in active development.
+
+### Quick Start (Development & Windows Packaging)
+
+```bash
+npm install
+npm run dev          # Launch Electron desktop app in dev mode
+npm run typecheck    # Strict TypeScript check (main, preload, renderer)
+npm run test:unit    # Run Vitest unit suite (34 tests)
+npm run test:e2e     # Run Playwright Electron E2E suite (6 suites)
+npm run dist:win     # Build Windows x64 NSIS installer & Portable .exe
+```
 
 See [`ROADMAP.md`](./ROADMAP.md) for the complete release plan.

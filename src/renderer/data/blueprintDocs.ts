@@ -9,6 +9,7 @@ import uatPhase2Md from '@repo/docs/qa/UAT_PHASE_2.md?raw';
 import uatPhase3Md from '@repo/docs/qa/UAT_PHASE_3.md?raw';
 import uatPhase4Md from '@repo/docs/qa/UAT_PHASE_4.md?raw';
 import uatPhase5Md from '@repo/docs/qa/UAT_PHASE_5.md?raw';
+import uatPhase6Md from '@repo/docs/qa/UAT_PHASE_6.md?raw';
 import specPhase2Md from '@repo/docs/specs/PHASE_2_APP_SHELL.md?raw';
 import specPhase3Md from '@repo/docs/specs/PHASE_3_AGENT_CORE.md?raw';
 import specPhase35Md from '@repo/docs/specs/PHASE_3_5_HELP_DOCS.md?raw';
@@ -46,7 +47,7 @@ export const BLUEPRINT_PHASES: readonly BlueprintPhase[] = [
   { id: 'phase-4', code: 'P4', version: 'v0.3.0', title: 'Providers', status: 'done' },
   { id: 'phase-4-5', code: 'P4.5', version: 'v0.3.1', title: 'AI Chat', status: 'done' },
   { id: 'phase-5', code: 'P5', version: 'v0.4.0', title: 'Tools & Agents', status: 'done' },
-  { id: 'phase-6', code: 'P6', version: 'v0.5.0', title: 'Local RAG', status: 'current' },
+  { id: 'phase-6', code: 'P6', version: 'v0.5.0', title: 'Local RAG', status: 'done' },
   { id: 'phase-7', code: 'P7', version: 'v0.6.0', title: 'Orchestrator', status: 'planned' },
   { id: 'phase-8', code: 'P8', version: 'v1.0.0', title: 'QA & Release', status: 'planned' }
 ] as const;
@@ -149,6 +150,13 @@ export const BLUEPRINT_DOCS: readonly BlueprintDocEntry[] = [
     path: 'docs/qa/TESTING_STRATEGY.md',
     group: 'specs',
     content: testingStrategyMd
+  },
+  {
+    id: 'uat-phase-6',
+    title: 'UAT Report — Phase 6',
+    path: 'docs/qa/UAT_PHASE_6.md',
+    group: 'specs',
+    content: uatPhase6Md
   },
   {
     id: 'uat-phase-5',
