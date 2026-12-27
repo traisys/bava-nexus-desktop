@@ -37,7 +37,7 @@ function resolveAssetPath(...segments: string[]): string {
   return path.join(app.getAppPath(), ...segments);
 }
 
-function createSplashWindow(theme: ThemeId): BrowserWindow {
+function createSplashWindow(theme: ThemeId, onShown?: () => void): BrowserWindow {
   const meta = THEME_META[theme] ?? THEME_META['cyber-emerald'];
   const splashImgUrl = pathToFileURL(resolveAssetPath('design', 'assets', meta.splashFile)).href;
   const splashHtmlPath = resolveAssetPath('splash', 'splash.html');
@@ -61,6 +61,7 @@ function createSplashWindow(theme: ThemeId): BrowserWindow {
 
   splash.once('ready-to-show', () => {
     splash.show();
+    onShown?.();
   });
 
   void splash.loadFile(splashHtmlPath, {
@@ -129,14 +130,24 @@ function delay(ms: number): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   const skipSplash = process.env.BAVANEXUS_SKIP_SPLASH === '1';
-  const startedAt = Date.now();
 
   const dbPath = path.join(app.getPath('userData'), 'bavanexus.db');
   database = await BavaDatabase.open(dbPath);
   const preferencesRepo = new PreferencesRepository(database);
   const initialPrefs = preferencesRepo.get();
 
-  const splash = skipSplash ? null : createSplashWindow(initialPrefs.theme);
+  let splashShownAt: number | null = null;
+  let splashShownResolve: (() => void) | null = null;
+  const splashShownPromise = new Promise<void>((resolve) => {
+    splashShownResolve = resolve;
+  });
+
+  const splash = skipSplash
+    ? null
+    : createSplashWindow(initialPrefs.theme, () => {
+        splashShownAt = Date.now();
+        splashShownResolve?.();
+      });
   updateSplashProgress(splash, 35, 'Initializing local SQLite storage...');
 
   const secretCipher = new ElectronSecretCipher();
@@ -191,8 +202,12 @@ async function bootstrap(): Promise<void> {
     void (async () => {
       updateSplashProgress(splash, 100, 'Preparing workspace shell...');
       if (splash && !forceImmediate) {
-        const elapsed = Date.now() - startedAt;
-        const minSplashMs = 1200;
+        if (splashShownAt === null) {
+          await Promise.race([splashShownPromise, delay(1000)]);
+        }
+        const shownTime = splashShownAt ?? Date.now();
+        const elapsed = Date.now() - shownTime;
+        const minSplashMs = 1500;
         if (elapsed < minSplashMs) {
           await delay(minSplashMs - elapsed);
         }
@@ -210,11 +225,15 @@ async function bootstrap(): Promise<void> {
   // Failsafe: never allow Splash Screen to hang indefinitely if ready-to-show is delayed
   const failsafeTimer = setTimeout(() => {
     revealMainWindow(true);
-  }, 4500);
+  }, 5500);
 
   mainWindow.once('ready-to-show', () => revealMainWindow(false));
   mainWindow.webContents.once('did-finish-load', () => revealMainWindow(false));
-  mainWindow.webContents.on('did-fail-load', () => revealMainWindow(true));
+  mainWindow.webContents.on('did-fail-load', (_event, _code, _desc, _url, isMainFrame) => {
+    if (isMainFrame) {
+      revealMainWindow(true);
+    }
+  });
   mainWindow.webContents.on('render-process-gone', () => {
     revealMainWindow(true);
     if (!mainWindow.isDestroyed()) {
