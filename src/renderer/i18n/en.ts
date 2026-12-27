@@ -111,6 +111,18 @@ export const en = {
   'knowledge.searchBtn': 'Search',
   'knowledge.indexedDocs': 'Indexed Documents',
   'knowledge.retrievedChunks': 'Top Retrieved Chunks',
+  'knowledge.newCollection': 'New Collection',
+  'knowledge.deleteCollection': 'Delete collection',
+  'knowledge.collectionName': 'Collection Name',
+  'knowledge.collectionDesc': 'Description (optional)',
+  'knowledge.createBtn': 'Create',
+  'knowledge.indexed': 'Indexed',
+  'knowledge.noDocs': 'No documents indexed yet. Click Add Documents to ingest local files.',
+  'knowledge.noHits': 'No matching chunks found. Enter a query and click Search.',
+  'knowledge.col.document': 'Document',
+  'knowledge.col.format': 'Format',
+  'knowledge.col.chunks': 'Chunks',
+  'knowledge.col.status': 'Status',
 
   // Models & Providers View
   'providers.title': 'Models & Providers',

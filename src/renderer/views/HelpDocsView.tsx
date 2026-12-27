@@ -149,7 +149,7 @@ const AGENT_GUIDES: readonly AgentGuideDef[] = [
     nameKey: 'help.agents.knowledge.name',
     roleKey: 'help.agents.knowledge.role',
     toolsKey: 'help.agents.knowledge.tools',
-    status: 'planned',
+    status: 'sandboxReady',
     phaseTag: 'Phase 6',
     icon: <LayersOutlinedIcon fontSize="small" />
   },

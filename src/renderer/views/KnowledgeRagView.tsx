@@ -1,13 +1,21 @@
-import { useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded';
+import CreateNewFolderOutlinedIcon from '@mui/icons-material/CreateNewFolderOutlined';
+import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import FolderSpecialOutlinedIcon from '@mui/icons-material/FolderSpecialOutlined';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import {
+  Alert,
   Box,
   Button,
   ButtonBase,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
   InputBase,
   Paper,
   Stack,
@@ -16,44 +24,171 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TextField,
+  Tooltip,
   Typography
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
+import type { RagCollection, RagDocument, RagSearchHit } from '@shared/ragTypes';
 import { useI18n } from '../i18n/I18nProvider';
 
-const COLLECTIONS = [
-  { id: 'arch', name: 'Architecture Docs', docs: 4, chunks: 142 },
-  { id: 'specs', name: 'Phase Specifications', docs: 3, chunks: 88 },
-  { id: 'qa', name: 'QA & UAT Protocols', docs: 2, chunks: 46 }
-];
-
-const INDEXED_DOCS = [
-  { name: 'OVERVIEW.md', format: 'Markdown', chunks: 42, status: 'Indexed' },
-  { name: '0001-tech-stack-and-modular-architecture.md', format: 'Markdown', chunks: 36, status: 'Indexed' },
-  { name: 'BavaNexus_Architecture_v2.pdf', format: 'PDF', chunks: 54, status: 'Indexed' },
-  { name: 'design-tokens.json', format: 'JSON', chunks: 10, status: 'Indexed' }
-];
-
-const RETRIEVED_CHUNKS = [
-  {
-    source: 'docs/architecture/OVERVIEW.md · Chunk #12',
-    score: '0.94',
-    snippet:
-      'Electron Main process hosts all core domain services, SQLite persistence, encrypted secrets (safeStorage), and security enforcement.'
-  },
-  {
-    source: 'docs/adr/0001-tech-stack-and-modular-architecture.md · Chunk #04',
-    score: '0.89',
-    snippet:
-      'Implement document parsing, chunking, and local vector indexing in TypeScript/Node.js rather than bundling a Python runtime inside the Windows .exe.'
-  }
-];
+function inferFormatLabel(fileName: string): string {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith('.md')) return 'Markdown';
+  if (lower.endsWith('.pdf')) return 'PDF';
+  if (lower.endsWith('.json')) return 'JSON';
+  if (lower.endsWith('.csv')) return 'CSV';
+  if (lower.endsWith('.txt')) return 'Text';
+  if (/\.(ts|tsx|js|jsx|html|css|yaml|yml)$/.test(lower)) return 'Code';
+  return 'Document';
+}
 
 export function KnowledgeRagView(): ReactElement {
   const theme = useTheme();
   const { t } = useI18n();
-  const [selectedCollection, setSelectedCollection] = useState<string>('arch');
-  const [query, setQuery] = useState<string>('How does BavaNexus isolate Electron security and secrets?');
+
+  const [collections, setCollections] = useState<RagCollection[]>([]);
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string>('');
+  const [documents, setDocuments] = useState<RagDocument[]>([]);
+  const [query, setQuery] = useState<string>('safeStorage');
+  const [hits, setHits] = useState<RagSearchHit[]>([]);
+  const [busy, setBusy] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Create collection dialog
+  const [createOpen, setCreateOpen] = useState<boolean>(false);
+  const [newColName, setNewColName] = useState<string>('');
+  const [newColDesc, setNewColDesc] = useState<string>('');
+
+  const loadCollectionDetails = useCallback(async (colId: string, searchQuery?: string) => {
+    const api = window.bavaNexus?.rag;
+    if (!api || !colId) return;
+    const docs = await api.listDocuments(colId);
+    setDocuments(docs);
+    const q = (searchQuery ?? '').trim();
+    if (q) {
+      const results = await api.search({ query: q, collectionId: colId, topK: 6 });
+      setHits(results);
+    } else {
+      setHits([]);
+    }
+  }, []);
+
+  const refreshCollections = useCallback(
+    async (preferId?: string) => {
+      const api = window.bavaNexus?.rag;
+      if (!api) return;
+      const loaded = await api.listCollections();
+      setCollections(loaded);
+      const nextId =
+        (preferId && loaded.some((c) => c.id === preferId) ? preferId : null) ??
+        (selectedCollectionId && loaded.some((c) => c.id === selectedCollectionId)
+          ? selectedCollectionId
+          : null) ??
+        loaded[0]?.id ??
+        '';
+      setSelectedCollectionId(nextId);
+      if (nextId) {
+        await loadCollectionDetails(nextId, query);
+      } else {
+        setDocuments([]);
+        setHits([]);
+      }
+    },
+    [loadCollectionDetails, query, selectedCollectionId]
+  );
+
+  useEffect(() => {
+    void refreshCollections();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSelectCollection = async (colId: string): Promise<void> => {
+    setSelectedCollectionId(colId);
+    setErrorMsg(null);
+    await loadCollectionDetails(colId, query);
+  };
+
+  const handleSearch = async (): Promise<void> => {
+    const api = window.bavaNexus?.rag;
+    const trimmed = query.trim();
+    if (!api || !trimmed) {
+      setHits([]);
+      return;
+    }
+    setErrorMsg(null);
+    try {
+      const results = await api.search({
+        query: trimmed,
+        collectionId: selectedCollectionId || undefined,
+        topK: 8
+      });
+      setHits(results);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleAddDocs = async (): Promise<void> => {
+    const api = window.bavaNexus?.rag;
+    if (!api || !selectedCollectionId || busy) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const added = await api.addDocumentsDialog(selectedCollectionId);
+      if (added.length > 0) {
+        await refreshCollections(selectedCollectionId);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReindex = async (): Promise<void> => {
+    const api = window.bavaNexus?.rag;
+    if (!api || !selectedCollectionId || busy) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await api.reindexCollection(selectedCollectionId);
+      await refreshCollections(selectedCollectionId);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateCollection = async (): Promise<void> => {
+    const api = window.bavaNexus?.rag;
+    if (!api || newColName.trim().length === 0) return;
+    setErrorMsg(null);
+    try {
+      const created = await api.createCollection(newColName.trim(), newColDesc.trim());
+      setCreateOpen(false);
+      setNewColName('');
+      setNewColDesc('');
+      await refreshCollections(created.id);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleDeleteCollection = async (colId: string): Promise<void> => {
+    const api = window.bavaNexus?.rag;
+    if (!api) return;
+    await api.deleteCollection(colId);
+    await refreshCollections();
+  };
+
+  const handleDeleteDocument = async (docId: string): Promise<void> => {
+    const api = window.bavaNexus?.rag;
+    if (!api) return;
+    await api.deleteDocument(docId);
+    await refreshCollections(selectedCollectionId);
+  };
 
   return (
     <Box
@@ -73,8 +208,10 @@ export function KnowledgeRagView(): ReactElement {
           border: 1,
           borderColor: 'border.subtle',
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 1.5,
           flexShrink: 0
         }}
       >
@@ -85,11 +222,20 @@ export function KnowledgeRagView(): ReactElement {
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
-          <Button variant="contained" startIcon={<AddRoundedIcon />}>
+          <Button
+            variant="contained"
+            data-testid="rag-add-docs-btn"
+            disabled={!selectedCollectionId || busy}
+            onClick={() => void handleAddDocs()}
+            startIcon={<AddRoundedIcon />}
+          >
             {t('knowledge.addDocs')}
           </Button>
           <Button
             variant="outlined"
+            data-testid="rag-reindex-btn"
+            disabled={!selectedCollectionId || busy}
+            onClick={() => void handleReindex()}
             startIcon={<AutorenewRoundedIcon />}
             sx={{ borderColor: 'border.subtle' }}
           >
@@ -98,58 +244,98 @@ export function KnowledgeRagView(): ReactElement {
         </Stack>
       </Paper>
 
+      {errorMsg && (
+        <Alert severity="error" onClose={() => setErrorMsg(null)}>
+          {errorMsg}
+        </Alert>
+      )}
+
       <Box
         sx={{
           flex: 1,
           minHeight: 0,
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', lg: '280px 1fr' },
+          gridTemplateColumns: { xs: '1fr', lg: '290px 1fr' },
           gap: `${theme.custom.layout.panelGap}px`
         }}
       >
-        <Paper sx={{ p: 2, border: 1, borderColor: 'border.subtle' }}>
-          <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
-            {t('knowledge.collections')}
-          </Typography>
+        {/* Left Collections List */}
+        <Paper sx={{ p: 2, border: 1, borderColor: 'border.subtle', display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Typography variant="subtitle2">{t('knowledge.collections')}</Typography>
+            <Button
+              size="small"
+              variant="text"
+              data-testid="rag-new-collection-btn"
+              startIcon={<CreateNewFolderOutlinedIcon sx={{ fontSize: 15 }} />}
+              onClick={() => setCreateOpen(true)}
+              sx={{ minWidth: 0, px: 0.75, fontSize: '0.72rem' }}
+            >
+              {t('knowledge.newCollection')}
+            </Button>
+          </Stack>
+
           <Stack spacing={1}>
-            {COLLECTIONS.map((col) => {
-              const selected = selectedCollection === col.id;
+            {collections.map((col) => {
+              const selected = selectedCollectionId === col.id;
               return (
-                <ButtonBase
+                <Box
                   key={col.id}
-                  onClick={() => setSelectedCollection(col.id)}
+                  data-testid={`rag-collection-${col.id}`}
                   sx={{
-                    width: '100%',
-                    p: 1.25,
-                    textAlign: 'left',
+                    display: 'flex',
+                    alignItems: 'center',
                     borderRadius: `${theme.custom.radii.md}px`,
                     bgcolor: selected
                       ? alpha(theme.palette.primary.main, 0.14)
                       : 'surface.elevated',
                     border: 1,
-                    borderColor: selected ? 'primary.main' : 'border.subtle',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.25
+                    borderColor: selected ? 'primary.main' : 'border.subtle'
                   }}
                 >
-                  <FolderSpecialOutlinedIcon
-                    sx={{ fontSize: 18, color: selected ? 'primary.light' : 'text.secondary' }}
-                  />
-                  <Box>
-                    <Typography variant="body2" fontWeight={600}>
-                      {col.name}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {col.docs} docs · {col.chunks} chunks
-                    </Typography>
-                  </Box>
-                </ButtonBase>
+                  <ButtonBase
+                    onClick={() => void handleSelectCollection(col.id)}
+                    sx={{
+                      flex: 1,
+                      minWidth: 0,
+                      p: 1.25,
+                      textAlign: 'left',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.25
+                    }}
+                  >
+                    <FolderSpecialOutlinedIcon
+                      sx={{ fontSize: 18, color: selected ? 'primary.light' : 'text.secondary', flexShrink: 0 }}
+                    />
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="body2" fontWeight={600} noWrap>
+                        {col.name}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" noWrap display="block">
+                        {col.documentCount} docs · {col.chunkCount} chunks
+                      </Typography>
+                    </Box>
+                  </ButtonBase>
+
+                  {collections.length > 1 && (
+                    <Tooltip title={t('knowledge.deleteCollection')}>
+                      <IconButton
+                        size="small"
+                        onClick={() => void handleDeleteCollection(col.id)}
+                        sx={{ mr: 0.5, color: 'text.secondary' }}
+                      >
+                        <DeleteOutlineOutlinedIcon sx={{ fontSize: 15 }} />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                </Box>
               );
             })}
           </Stack>
         </Paper>
 
+        {/* Right Search + Docs + Citations */}
         <Stack spacing={`${theme.custom.layout.panelGap}px`} sx={{ minHeight: 0 }}>
           <Paper
             sx={{
@@ -166,115 +352,207 @@ export function KnowledgeRagView(): ReactElement {
               fullWidth
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  void handleSearch();
+                }
+              }}
+              inputProps={{ 'data-testid': 'rag-search-input' }}
               placeholder={t('knowledge.searchPlaceholder')}
               sx={{ fontSize: '0.86rem' }}
             />
-            <Button variant="contained" size="small">
+            <Button
+              variant="contained"
+              size="small"
+              data-testid="rag-search-btn"
+              onClick={() => void handleSearch()}
+            >
               {t('knowledge.searchBtn')}
             </Button>
           </Paper>
 
           <Paper sx={{ p: 2, border: 1, borderColor: 'border.subtle' }}>
             <Typography variant="subtitle2" sx={{ mb: 1.25 }}>
-              {t('knowledge.indexedDocs')}
+              {t('knowledge.indexedDocs')} ({documents.length})
             </Typography>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell sx={{ color: 'text.secondary', borderColor: 'border.subtle' }}>
-                    Document
-                  </TableCell>
-                  <TableCell sx={{ color: 'text.secondary', borderColor: 'border.subtle' }}>
-                    Format
-                  </TableCell>
-                  <TableCell
-                    align="right"
-                    sx={{ color: 'text.secondary', borderColor: 'border.subtle' }}
-                  >
-                    Chunks
-                  </TableCell>
-                  <TableCell
-                    align="right"
-                    sx={{ color: 'text.secondary', borderColor: 'border.subtle' }}
-                  >
-                    Status
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {INDEXED_DOCS.map((doc) => (
-                  <TableRow key={doc.name}>
-                    <TableCell
-                      sx={{
-                        borderColor: 'border.subtle',
-                        fontFamily: theme.custom.fontMono,
-                        fontSize: '0.78rem'
-                      }}
-                    >
-                      {doc.name}
+            {documents.length === 0 ? (
+              <Typography variant="caption" color="text.secondary">
+                {t('knowledge.noDocs')}
+              </Typography>
+            ) : (
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell sx={{ color: 'text.secondary', borderColor: 'border.subtle' }}>
+                      {t('knowledge.col.document')}
                     </TableCell>
-                    <TableCell sx={{ borderColor: 'border.subtle' }}>{doc.format}</TableCell>
+                    <TableCell sx={{ color: 'text.secondary', borderColor: 'border.subtle' }}>
+                      {t('knowledge.col.format')}
+                    </TableCell>
                     <TableCell
                       align="right"
-                      sx={{ borderColor: 'border.subtle', fontFamily: theme.custom.fontMono }}
+                      sx={{ color: 'text.secondary', borderColor: 'border.subtle' }}
                     >
-                      {doc.chunks}
+                      {t('knowledge.col.chunks')}
                     </TableCell>
-                    <TableCell align="right" sx={{ borderColor: 'border.subtle' }}>
-                      <Chip
-                        size="small"
-                        label={doc.status}
-                        sx={{
-                          fontSize: '0.72rem',
-                          color: 'status.active',
-                          bgcolor: alpha(theme.palette.status.active, 0.12)
-                        }}
-                      />
+                    <TableCell
+                      align="right"
+                      sx={{ color: 'text.secondary', borderColor: 'border.subtle' }}
+                    >
+                      {t('knowledge.col.status')}
                     </TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{ color: 'text.secondary', borderColor: 'border.subtle', width: 42 }}
+                    />
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHead>
+                <TableBody>
+                  {documents.map((doc) => (
+                    <TableRow key={doc.id}>
+                      <TableCell
+                        sx={{
+                          borderColor: 'border.subtle',
+                          fontFamily: theme.custom.fontMono,
+                          fontSize: '0.78rem'
+                        }}
+                      >
+                        {doc.fileName}
+                      </TableCell>
+                      <TableCell sx={{ borderColor: 'border.subtle' }}>
+                        {inferFormatLabel(doc.fileName)}
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        sx={{ borderColor: 'border.subtle', fontFamily: theme.custom.fontMono }}
+                      >
+                        {doc.chunkCount}
+                      </TableCell>
+                      <TableCell align="right" sx={{ borderColor: 'border.subtle' }}>
+                        <Chip
+                          size="small"
+                          label={t('knowledge.indexed')}
+                          sx={{
+                            fontSize: '0.72rem',
+                            color: 'status.active',
+                            bgcolor: alpha(theme.palette.status.active, 0.12)
+                          }}
+                        />
+                      </TableCell>
+                      <TableCell align="right" sx={{ borderColor: 'border.subtle' }}>
+                        <IconButton
+                          size="small"
+                          onClick={() => void handleDeleteDocument(doc.id)}
+                          sx={{ color: 'text.secondary' }}
+                        >
+                          <DeleteOutlineOutlinedIcon sx={{ fontSize: 15 }} />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </Paper>
 
           <Paper sx={{ p: 2, border: 1, borderColor: 'border.subtle', flex: 1 }}>
             <Typography variant="subtitle2" sx={{ mb: 1.25 }}>
-              {t('knowledge.retrievedChunks')}
+              {t('knowledge.retrievedChunks')} ({hits.length})
             </Typography>
-            <Stack spacing={1.25}>
-              {RETRIEVED_CHUNKS.map((chunk) => (
-                <Box
-                  key={chunk.source}
-                  sx={{
-                    p: 1.5,
-                    borderRadius: `${theme.custom.radii.md}px`,
-                    bgcolor: 'surface.elevated',
-                    border: 1,
-                    borderColor: 'border.subtle'
-                  }}
-                >
-                  <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.75 }}>
+            {hits.length === 0 ? (
+              <Typography variant="caption" color="text.secondary">
+                {t('knowledge.noHits')}
+              </Typography>
+            ) : (
+              <Stack spacing={1.25}>
+                {hits.map((hit) => (
+                  <Box
+                    key={hit.chunkId}
+                    data-testid="rag-hit-card"
+                    sx={{
+                      p: 1.5,
+                      borderRadius: `${theme.custom.radii.md}px`,
+                      bgcolor: 'surface.elevated',
+                      border: 1,
+                      borderColor: 'border.subtle'
+                    }}
+                  >
+                    <Stack direction="row" justifyContent="space-between" sx={{ mb: 0.75 }}>
+                      <Typography
+                        variant="caption"
+                        sx={{ fontFamily: theme.custom.fontMono, color: 'primary.light' }}
+                      >
+                        {hit.fileName} · Chunk #{hit.chunkIndex + 1}
+                      </Typography>
+                      <Chip
+                        size="small"
+                        label={`score ${hit.score.toFixed(2)}`}
+                        sx={{ fontFamily: theme.custom.fontMono, fontSize: '0.7rem', height: 20 }}
+                      />
+                    </Stack>
                     <Typography
-                      variant="caption"
-                      sx={{ fontFamily: theme.custom.fontMono, color: 'primary.light' }}
+                      variant="body2"
+                      color="text.primary"
+                      sx={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}
                     >
-                      {chunk.source}
+                      {hit.content}
                     </Typography>
-                    <Chip
-                      size="small"
-                      label={`score ${chunk.score}`}
-                      sx={{ fontFamily: theme.custom.fontMono, fontSize: '0.7rem', height: 20 }}
-                    />
-                  </Stack>
-                  <Typography variant="body2" color="text.primary">
-                    {chunk.snippet}
-                  </Typography>
-                </Box>
-              ))}
-            </Stack>
+                  </Box>
+                ))}
+              </Stack>
+            )}
           </Paper>
         </Stack>
       </Box>
+
+      {/* Create Collection Dialog */}
+      <Dialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{
+          sx: {
+            bgcolor: 'background.paper',
+            border: 1,
+            borderColor: 'border.strong',
+            borderRadius: `${theme.custom.radii.panel}px`
+          }
+        }}
+      >
+        <DialogTitle>{t('knowledge.newCollection')}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <TextField
+              size="small"
+              fullWidth
+              autoFocus
+              label={t('knowledge.collectionName')}
+              value={newColName}
+              onChange={(e) => setNewColName(e.target.value)}
+              inputProps={{ 'data-testid': 'rag-new-collection-input' }}
+            />
+            <TextField
+              size="small"
+              fullWidth
+              label={t('knowledge.collectionDesc')}
+              value={newColDesc}
+              onChange={(e) => setNewColDesc(e.target.value)}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setCreateOpen(false)}>{t('providers.dialog.cancel')}</Button>
+          <Button
+            variant="contained"
+            data-testid="rag-create-collection-submit"
+            disabled={newColName.trim().length === 0}
+            onClick={() => void handleCreateCollection()}
+          >
+            {t('knowledge.createBtn')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

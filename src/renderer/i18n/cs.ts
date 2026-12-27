@@ -113,6 +113,18 @@ export const cs: Record<TranslationKey, string> = {
   'knowledge.searchBtn': 'Hledat',
   'knowledge.indexedDocs': 'Indexované dokumenty',
   'knowledge.retrievedChunks': 'Nejrelevantnější fragmenty',
+  'knowledge.newCollection': 'Nová kolekce',
+  'knowledge.deleteCollection': 'Smazat kolekci',
+  'knowledge.collectionName': 'Název kolekce',
+  'knowledge.collectionDesc': 'Popis (volitelné)',
+  'knowledge.createBtn': 'Vytvořit',
+  'knowledge.indexed': 'Indexováno',
+  'knowledge.noDocs': 'Zatím nejsou indexovány žádné dokumenty. Klikněte na Přidat dokumenty.',
+  'knowledge.noHits': 'Nebyly nalezeny žádné odpovídající fragmenty. Zadejte dotaz a klikněte na Hledat.',
+  'knowledge.col.document': 'Dokument',
+  'knowledge.col.format': 'Formát',
+  'knowledge.col.chunks': 'Fragmenty',
+  'knowledge.col.status': 'Stav',
 
   // Models & Providers View
   'providers.title': 'Modely a poskytovatelé',
