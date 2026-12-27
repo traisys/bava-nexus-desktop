@@ -30,5 +30,13 @@ export const IPC_CHANNELS = {
   CHAT_GET_MESSAGES: 'bavanexus:chat:getMessages',
   CHAT_SEND_MESSAGE: 'bavanexus:chat:sendMessage',
   CHAT_REGENERATE_LAST: 'bavanexus:chat:regenerateLast',
-  CHAT_CLEAR_SESSION: 'bavanexus:chat:clearSession'
+  CHAT_CLEAR_SESSION: 'bavanexus:chat:clearSession',
+  RAG_LIST_COLLECTIONS: 'bavanexus:rag:listCollections',
+  RAG_CREATE_COLLECTION: 'bavanexus:rag:createCollection',
+  RAG_DELETE_COLLECTION: 'bavanexus:rag:deleteCollection',
+  RAG_LIST_DOCUMENTS: 'bavanexus:rag:listDocuments',
+  RAG_ADD_DOCUMENTS_DIALOG: 'bavanexus:rag:addDocumentsDialog',
+  RAG_DELETE_DOCUMENT: 'bavanexus:rag:deleteDocument',
+  RAG_REINDEX_COLLECTION: 'bavanexus:rag:reindexCollection',
+  RAG_SEARCH: 'bavanexus:rag:search'
 } as const;

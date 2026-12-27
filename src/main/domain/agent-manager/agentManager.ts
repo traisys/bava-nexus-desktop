@@ -8,6 +8,7 @@ import type { PermissionMode } from '@shared/types';
 import { AgentCore } from '../agent-core/agentCore';
 import { SandboxProvider } from '../providers/sandboxProvider';
 import type { ModelProvider } from '../providers/types';
+import type { RagEngine } from '../rag/ragEngine';
 import {
   DEFAULT_TOOL_POLICY,
   policyFromPermissionMode,
@@ -23,6 +24,7 @@ export interface AgentManagerOptions {
   workspaceRoot: string;
   provider?: ModelProvider;
   policy?: ToolPolicyConfig;
+  ragEngine?: RagEngine;
   stepTimeoutMs?: number;
   runTimeoutMs?: number;
 }
@@ -37,7 +39,7 @@ export class AgentManager {
 
   constructor(options: AgentManagerOptions) {
     this.workspaceManager = new WorkspaceManager(options.workspaceRoot);
-    this.toolSystem = new ToolSystem(this.workspaceManager);
+    this.toolSystem = new ToolSystem(this.workspaceManager, options.ragEngine);
 
     const provider = options.provider ?? new SandboxProvider();
     const policy = options.policy ?? DEFAULT_TOOL_POLICY;

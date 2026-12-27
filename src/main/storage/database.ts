@@ -90,6 +90,36 @@ export class BavaDatabase {
         created_at  TEXT NOT NULL
       );
     `);
+    this.db.run(`
+      CREATE TABLE IF NOT EXISTS rag_collections (
+        id          TEXT PRIMARY KEY,
+        name        TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        updated_at  TEXT NOT NULL
+      );
+    `);
+    this.db.run(`
+      CREATE TABLE IF NOT EXISTS rag_documents (
+        id            TEXT PRIMARY KEY,
+        collection_id TEXT NOT NULL,
+        file_name     TEXT NOT NULL,
+        source_path   TEXT NOT NULL DEFAULT '',
+        size_bytes    INTEGER NOT NULL DEFAULT 0,
+        chunk_count   INTEGER NOT NULL DEFAULT 0,
+        indexed_at    TEXT NOT NULL
+      );
+    `);
+    this.db.run(`
+      CREATE TABLE IF NOT EXISTS rag_chunks (
+        id            TEXT PRIMARY KEY,
+        document_id   TEXT NOT NULL,
+        collection_id TEXT NOT NULL,
+        file_name     TEXT NOT NULL,
+        chunk_index   INTEGER NOT NULL,
+        content       TEXT NOT NULL,
+        terms_json    TEXT NOT NULL
+      );
+    `);
     this.persist();
   }
 

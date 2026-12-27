@@ -13,10 +13,12 @@ import {
   type ProviderConfigView,
   type ProviderConnectionResult
 } from '@shared/providerTypes';
+import type { RagCollection, RagDocument, RagSearchHit } from '@shared/ragTypes';
 import type { AppPreferences, PlatformInfo } from '@shared/types';
 import { AgentManager } from '../domain/agent-manager/agentManager';
 import { ChatService } from '../domain/chat/chatService';
 import { ModelProviderGateway } from '../domain/providers/modelProviderGateway';
+import { RagEngine } from '../domain/rag/ragEngine';
 import { PreferencesRepository } from '../storage/preferencesRepo';
 
 function assertNonEmptyString(value: unknown, field: string): string {
@@ -37,7 +39,8 @@ export function registerIpcHandlers(
   preferencesRepo: PreferencesRepository,
   agentManager: AgentManager,
   providerGateway: ModelProviderGateway,
-  chatService: ChatService
+  chatService: ChatService,
+  ragEngine: RagEngine
 ): void {
   ipcMain.handle(IPC_CHANNELS.PREFERENCES_GET, (): AppPreferences => {
     return preferencesRepo.get();
@@ -248,5 +251,68 @@ export function registerIpcHandlers(
 
   ipcMain.handle(IPC_CHANNELS.CHAT_CLEAR_SESSION, (_event, sessionId: unknown): ChatTurnResult => {
     return chatService.clearSession(assertNonEmptyString(sessionId, 'sessionId'));
+  });
+
+  ipcMain.handle(IPC_CHANNELS.RAG_LIST_COLLECTIONS, (): RagCollection[] => {
+    return ragEngine.listCollections();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.RAG_CREATE_COLLECTION,
+    (_event, name: unknown, description?: unknown): RagCollection => {
+      return ragEngine.createCollection(name, description);
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.RAG_DELETE_COLLECTION, (_event, collectionId: unknown): void => {
+    ragEngine.deleteCollection(assertNonEmptyString(collectionId, 'collectionId'));
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.RAG_LIST_DOCUMENTS,
+    (_event, collectionId: unknown): RagDocument[] => {
+      return ragEngine.listDocuments(assertNonEmptyString(collectionId, 'collectionId'));
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.RAG_ADD_DOCUMENTS_DIALOG,
+    async (_event, collectionId: unknown): Promise<RagDocument[]> => {
+      const validColId = assertNonEmptyString(collectionId, 'collectionId');
+      const result = await dialog.showOpenDialog({
+        title: 'Add Local Documents to Knowledge Collection',
+        properties: ['openFile', 'multiSelections'],
+        filters: [
+          {
+            name: 'Documents & Code',
+            extensions: ['md', 'txt', 'json', 'csv', 'pdf', 'ts', 'tsx', 'js', 'jsx', 'html', 'css', 'yaml', 'yml']
+          },
+          { name: 'All Files', extensions: ['*'] }
+        ]
+      });
+      if (result.canceled || result.filePaths.length === 0) {
+        return [];
+      }
+      const added: RagDocument[] = [];
+      for (const filePath of result.filePaths) {
+        added.push(ragEngine.ingestFile(validColId, filePath));
+      }
+      return added;
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.RAG_DELETE_DOCUMENT, (_event, documentId: unknown): void => {
+    ragEngine.deleteDocument(assertNonEmptyString(documentId, 'documentId'));
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.RAG_REINDEX_COLLECTION,
+    (_event, collectionId: unknown): RagCollection => {
+      return ragEngine.reindexCollection(assertNonEmptyString(collectionId, 'collectionId'));
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.RAG_SEARCH, (_event, input: unknown): RagSearchHit[] => {
+    return ragEngine.search(input);
   });
 }

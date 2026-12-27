@@ -6,6 +6,7 @@ import type {
 } from './agentTypes';
 import type { ChatAPI } from './chatTypes';
 import type { ProvidersAPI } from './providerTypes';
+import type { RagAPI } from './ragTypes';
 
 export const THEME_IDS = ['cyber-emerald', 'deep-indigo', 'titanium-slate'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -88,6 +89,7 @@ export interface BavaNexusAPI {
   agents: AgentsAPI;
   providers: ProvidersAPI;
   chat: ChatAPI;
+  rag: RagAPI;
 }
 
 export function isThemeId(value: unknown): value is ThemeId {

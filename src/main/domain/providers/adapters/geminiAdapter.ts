@@ -98,6 +98,17 @@ const GEMINI_TOOL_DECLARATIONS = [
           },
           required: ['command']
         }
+      },
+      {
+        name: 'rag_search',
+        description: 'Search local Knowledge & RAG collections and return cited document chunks.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            query: { type: 'STRING', description: 'Semantic / keyword query to search local docs' }
+          },
+          required: ['query']
+        }
       }
     ]
   }

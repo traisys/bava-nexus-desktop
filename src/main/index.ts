@@ -6,6 +6,7 @@ import { IPC_CHANNELS } from '@shared/ipc';
 import { AgentManager } from './domain/agent-manager/agentManager';
 import { ChatService } from './domain/chat/chatService';
 import { ModelProviderGateway } from './domain/providers/modelProviderGateway';
+import { RagEngine } from './domain/rag/ragEngine';
 import { policyFromPermissionMode } from './domain/security/sandboxGuard';
 import { ElectronSecretCipher } from './domain/security/secretStore';
 import { registerIpcHandlers } from './ipc/registerIpc';
@@ -13,6 +14,7 @@ import { ChatRepository } from './storage/chatRepo';
 import { BavaDatabase } from './storage/database';
 import { PreferencesRepository } from './storage/preferencesRepo';
 import { ProvidersRepository } from './storage/providersRepo';
+import { RagRepository } from './storage/ragRepo';
 
 const THEME_META: Record<ThemeId, { bg: string; accent: string; splashFile: string }> = {
   'cyber-emerald': {
@@ -156,12 +158,16 @@ async function bootstrap(): Promise<void> {
   const providerGateway = new ModelProviderGateway(providersRepo);
   const chatRepo = new ChatRepository(database);
   const chatService = new ChatService(chatRepo, providerGateway);
+  const ragRepo = new RagRepository(database);
+  const ragEngine = new RagEngine(ragRepo);
+  ragEngine.listCollections();
 
   const workspacesBaseDir = path.join(app.getPath('userData'), 'workspaces');
   const agentManager = new AgentManager({
     workspaceRoot: workspacesBaseDir,
     provider: providerGateway,
-    policy: policyFromPermissionMode(initialPrefs.permissionMode)
+    policy: policyFromPermissionMode(initialPrefs.permissionMode),
+    ragEngine
   });
 
   // Sync persisted agent model labels on startup
@@ -176,7 +182,7 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  registerIpcHandlers(preferencesRepo, agentManager, providerGateway, chatService);
+  registerIpcHandlers(preferencesRepo, agentManager, providerGateway, chatService, ragEngine);
   updateSplashProgress(splash, 68, 'Initializing Agent Core & Sandbox Guard...');
 
   const mainWindow = createMainWindow(initialPrefs.theme, skipSplash);

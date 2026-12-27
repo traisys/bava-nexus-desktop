@@ -20,6 +20,7 @@ import type {
   ProviderConnectionResult,
   ProviderId
 } from '@shared/providerTypes';
+import type { RagCollection, RagDocument, RagSearchHit, RagSearchInput } from '@shared/ragTypes';
 import type { AppPreferences, BavaNexusAPI, PlatformInfo } from '@shared/types';
 
 const bavaNexusApi: BavaNexusAPI = {
@@ -114,6 +115,24 @@ const bavaNexusApi: BavaNexusAPI = {
       ipcRenderer.invoke(IPC_CHANNELS.CHAT_REGENERATE_LAST, input),
     clearSession: (sessionId: string): Promise<ChatTurnResult> =>
       ipcRenderer.invoke(IPC_CHANNELS.CHAT_CLEAR_SESSION, sessionId)
+  },
+  rag: {
+    listCollections: (): Promise<RagCollection[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.RAG_LIST_COLLECTIONS),
+    createCollection: (name: string, description?: string): Promise<RagCollection> =>
+      ipcRenderer.invoke(IPC_CHANNELS.RAG_CREATE_COLLECTION, name, description),
+    deleteCollection: (collectionId: string): Promise<void> =>
+      ipcRenderer.invoke(IPC_CHANNELS.RAG_DELETE_COLLECTION, collectionId),
+    listDocuments: (collectionId: string): Promise<RagDocument[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.RAG_LIST_DOCUMENTS, collectionId),
+    addDocumentsDialog: (collectionId: string): Promise<RagDocument[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.RAG_ADD_DOCUMENTS_DIALOG, collectionId),
+    deleteDocument: (documentId: string): Promise<void> =>
+      ipcRenderer.invoke(IPC_CHANNELS.RAG_DELETE_DOCUMENT, documentId),
+    reindexCollection: (collectionId: string): Promise<RagCollection> =>
+      ipcRenderer.invoke(IPC_CHANNELS.RAG_REINDEX_COLLECTION, collectionId),
+    search: (input: RagSearchInput): Promise<RagSearchHit[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.RAG_SEARCH, input)
   }
 };
 

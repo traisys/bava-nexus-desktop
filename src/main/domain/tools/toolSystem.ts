@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type { ToolRiskTier } from '@shared/agentTypes';
+import type { RagEngine } from '../rag/ragEngine';
 import { redactSecrets } from '../security/sandboxGuard';
 import { WorkspaceManager } from '../workspace/workspaceManager';
 
@@ -50,7 +51,10 @@ function optionalStringArg(args: Record<string, unknown>, key: string, fallback:
 export class ToolSystem {
   private readonly tools = new Map<string, ToolDefinition>();
 
-  constructor(private readonly workspaceManager: WorkspaceManager) {
+  constructor(
+    private readonly workspaceManager: WorkspaceManager,
+    private readonly ragEngine?: RagEngine
+  ) {
     this.registerBuiltInTools();
   }
 
@@ -219,9 +223,11 @@ export class ToolSystem {
         this.workspaceManager.acquireWriteLock(ctx.agentId);
         try {
           const shellBin = process.platform === 'win32' ? 'powershell.exe' : 'sh';
+          const utf8Prefix =
+            '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = [System.Text.Encoding]::UTF8; ';
           const shellArgs =
             process.platform === 'win32'
-              ? ['-NoProfile', '-NonInteractive', '-Command', command]
+              ? ['-NoProfile', '-NonInteractive', '-Command', `${utf8Prefix}${command}`]
               : ['-c', command];
           const { stdout, stderr } = await execFileAsync(shellBin, shellArgs, {
             cwd,
@@ -247,6 +253,47 @@ export class ToolSystem {
         } finally {
           this.workspaceManager.releaseWriteLock(ctx.agentId);
         }
+      }
+    });
+
+    this.register({
+      name: 'rag_search',
+      description: 'Search local Knowledge & RAG document collections with source citations',
+      riskTier: 'read-only',
+      formatPreview: (args) => `rag_search("${optionalStringArg(args, 'query', '')}")`,
+      execute: async (_ctx, args) => {
+        const query = requireStringArg(args, 'query');
+        const collectionId = optionalStringArg(args, 'collectionId', '');
+        if (!this.ragEngine) {
+          return {
+            ok: false,
+            summary: 'Local RAG engine is not mounted',
+            output: 'No RAG collections available.'
+          };
+        }
+        const hits = this.ragEngine.search({
+          query,
+          collectionId: collectionId || undefined,
+          topK: 5
+        });
+        if (hits.length === 0) {
+          return {
+            ok: true,
+            summary: `No RAG chunks matched "${query}"`,
+            output: '(no matching document chunks found)'
+          };
+        }
+        const formatted = hits
+          .map(
+            (h, i) =>
+              `[${i + 1}] ${h.fileName}#chunk-${h.chunkIndex + 1} (score ${h.score.toFixed(2)}):\n${h.content}`
+          )
+          .join('\n\n');
+        return {
+          ok: true,
+          summary: `Retrieved ${hits.length} cited chunk(s) for "${query}"`,
+          output: formatted
+        };
       }
     });
   }
