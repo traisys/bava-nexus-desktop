@@ -65,3 +65,13 @@ export interface WorkspaceFileEntry {
   type: 'file' | 'directory';
   sizeBytes: number;
 }
+
+export interface WorkspaceFileContent {
+  path: string;
+  content: string;
+  lines: number;
+  readOnly: boolean;
+  isBinary: boolean;
+  encoding: string;
+  notice?: string;
+}

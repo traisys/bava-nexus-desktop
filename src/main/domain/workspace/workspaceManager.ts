@@ -1,10 +1,181 @@
 import fs from 'fs';
 import path from 'path';
-import type { WorkspaceFileEntry } from '@shared/agentTypes';
+import zlib from 'zlib';
+import type { WorkspaceFileContent, WorkspaceFileEntry } from '@shared/agentTypes';
 import { SandboxGuard, SandboxViolationError } from '../security/sandboxGuard';
 
-const IGNORED_DIRS = new Set(['.git', 'node_modules', 'out', 'dist', 'test-results']);
-const MAX_READ_BYTES = 256 * 1024;
+const IGNORED_DIRS = new Set(['.git', 'node_modules', 'out', 'dist', 'release', 'test-results']);
+const MAX_READ_BYTES = 2 * 1024 * 1024;
+const BINARY_EXTENSIONS = new Set([
+  '.doc',
+  '.docx',
+  '.pdf',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.ico',
+  '.bmp',
+  '.zip',
+  '.rar',
+  '.7z',
+  '.tar',
+  '.gz',
+  '.exe',
+  '.dll',
+  '.bin',
+  '.wasm',
+  '.db',
+  '.sqlite',
+  '.mp3',
+  '.mp4',
+  '.wav',
+  '.avi'
+]);
+
+const OLE_NOISE_PATTERNS = [
+  /^Root Entry$/i,
+  /^WordDocument$/i,
+  /^[01]Table$/i,
+  /^SummaryInformation$/i,
+  /^DocumentSummaryInformation$/i,
+  /^CompObj$/i,
+  /^Microsoft Word/i,
+  /^Times New Roman$/i,
+  /^Calibri$/i,
+  /^Cambria$/i,
+  /^Normal$/i,
+  /^Default Paragraph Font$/i,
+  /^bjbj/i
+];
+
+function isReadableWordChar(code: number): boolean {
+  if (code === 0x09 || code === 0x0a || code === 0x0d) return true;
+  if (code >= 0x20 && code <= 0x7e) return true;
+  if (code >= 0x00a0 && code <= 0x024f) return true;
+  if (code >= 0x0400 && code <= 0x04ff) return true;
+  if (code >= 0x2010 && code <= 0x2026) return true;
+  return false;
+}
+
+function isOleMetadataNoise(line: string): boolean {
+  const trimmed = line.trim();
+  if (trimmed.length < 4) return true;
+  return OLE_NOISE_PATTERNS.some((re) => re.test(trimmed));
+}
+
+export function extractLegacyDocText(buf: Buffer): string {
+  const utf16Runs: string[] = [];
+  let current: number[] = [];
+
+  const flushRun = (): void => {
+    if (current.length >= 16) {
+      const text = String.fromCharCode(...current)
+        .replace(/\r\n?/g, '\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+      const hasLetters = /[A-Za-z\u00C0-\u024F\u0400-\u04FF]{3,}/.test(text);
+      if (hasLetters && !isOleMetadataNoise(text)) {
+        utf16Runs.push(text);
+      }
+    }
+    current = [];
+  };
+
+  for (let i = 0; i + 1 < buf.length; i += 2) {
+    const code = buf.readUInt16LE(i);
+    if (isReadableWordChar(code)) {
+      current.push(code);
+    } else {
+      flushRun();
+    }
+  }
+  flushRun();
+
+  const utf16Joined = utf16Runs.join('\n\n').trim();
+  if (utf16Joined.length >= 40) {
+    return utf16Joined.slice(0, 120_000);
+  }
+
+  try {
+    const decoded = new TextDecoder('windows-1251').decode(buf);
+    const cpRuns = decoded
+      .split(/[\x00-\x08\x0b\x0c\x0e-\x1f]+/)
+      .map((s) => s.replace(/\r\n?/g, '\n').trim())
+      .filter((s) => s.length >= 24 && /[A-Za-z\u0400-\u04FF]{4,}/.test(s) && !isOleMetadataNoise(s));
+    return cpRuns.join('\n\n').trim().slice(0, 120_000);
+  } catch {
+    return '';
+  }
+}
+
+export function extractDocxText(buf: Buffer): string {
+  let offset = 0;
+  while (offset + 30 < buf.length) {
+    if (buf.readUInt32LE(offset) !== 0x04034b50) {
+      break;
+    }
+    const compressionMethod = buf.readUInt16LE(offset + 8);
+    const compressedSize = buf.readUInt32LE(offset + 18);
+    const fileNameLength = buf.readUInt16LE(offset + 26);
+    const extraLength = buf.readUInt16LE(offset + 28);
+    const nameStart = offset + 30;
+    const fileName = buf.subarray(nameStart, nameStart + fileNameLength).toString('utf8');
+    const dataStart = nameStart + fileNameLength + extraLength;
+    const dataEnd = dataStart + compressedSize;
+
+    if (fileName === 'word/document.xml' && compressedSize > 0 && dataEnd <= buf.length) {
+      const payload = buf.subarray(dataStart, dataEnd);
+      const xmlBuf =
+        compressionMethod === 8
+          ? zlib.inflateRawSync(payload)
+          : compressionMethod === 0
+            ? payload
+            : null;
+      if (!xmlBuf) return '';
+      return xmlBuf
+        .toString('utf8')
+        .replace(/<\/w:p>/g, '\n')
+        .replace(/<w:tab\/>/g, '\t')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+        .slice(0, 120_000);
+    }
+
+    if (compressedSize === 0) break;
+    offset = dataEnd;
+  }
+  return '';
+}
+
+function decodeTextBuffer(buf: Buffer): { content: string; encoding: string } {
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
+    return { content: new TextDecoder('utf-16le').decode(buf.subarray(2)), encoding: 'utf-16le' };
+  }
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+    return { content: new TextDecoder('utf-16be').decode(buf.subarray(2)), encoding: 'utf-16be' };
+  }
+  try {
+    return { content: new TextDecoder('utf-8', { fatal: true }).decode(buf), encoding: 'utf-8' };
+  } catch {
+    try {
+      return { content: new TextDecoder('windows-1251').decode(buf), encoding: 'windows-1251' };
+    } catch {
+      return { content: buf.toString('utf-8'), encoding: 'utf-8' };
+    }
+  }
+}
 
 export class WorkspaceManager {
   private readonly roots = new Map<string, string>();
@@ -153,7 +324,7 @@ export class WorkspaceManager {
     return results;
   }
 
-  readFile(agentId: string, relativePath: string): { path: string; content: string; lines: number } {
+  readFile(agentId: string, relativePath: string): WorkspaceFileContent {
     const root = this.getWorkspaceRoot(agentId);
     const safePath = SandboxGuard.resolveSafePath(root, relativePath);
 
@@ -166,18 +337,78 @@ export class WorkspaceManager {
       throw new Error(`File exceeds ${MAX_READ_BYTES} byte read limit: ${relativePath}`);
     }
 
-    const content = fs.readFileSync(safePath, 'utf-8');
+    const relPath = path.relative(root, safePath).replace(/\\/g, '/');
+    const ext = path.extname(safePath).toLowerCase();
+    const buf = fs.readFileSync(safePath);
+
+    if (ext === '.doc') {
+      const extracted = extractLegacyDocText(buf);
+      const content = extracted || '';
+      return {
+        path: relPath,
+        content,
+        lines: content ? content.split(/\r?\n/).length : 0,
+        readOnly: true,
+        isBinary: true,
+        encoding: 'doc-preview',
+        notice:
+          'Binary Word document (.doc) — Read-Only Preview. Saving is disabled to protect the original file.'
+      };
+    }
+
+    if (ext === '.docx') {
+      const extracted = extractDocxText(buf);
+      const content = extracted || '';
+      return {
+        path: relPath,
+        content,
+        lines: content ? content.split(/\r?\n/).length : 0,
+        readOnly: true,
+        isBinary: true,
+        encoding: 'docx-preview',
+        notice:
+          'Word document (.docx) — Read-Only Preview. Saving is disabled to protect the original file.'
+      };
+    }
+
+    const hasUtf16Bom =
+      buf.length >= 2 &&
+      ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff));
+    const hasNullByte = !hasUtf16Bom && buf.subarray(0, Math.min(buf.length, 8192)).includes(0x00);
+
+    if (BINARY_EXTENSIONS.has(ext) || hasNullByte) {
+      return {
+        path: relPath,
+        content: '',
+        lines: 0,
+        readOnly: true,
+        isBinary: true,
+        encoding: 'binary',
+        notice: `Binary file (${ext || 'binary'}, ${(stat.size / 1024).toFixed(1)} KB) — text editing is disabled to prevent file corruption.`
+      };
+    }
+
+    const { content, encoding } = decodeTextBuffer(buf);
     const lines = content.split(/\r?\n/).length;
     return {
-      path: path.relative(root, safePath).replace(/\\/g, '/'),
+      path: relPath,
       content,
-      lines
+      lines,
+      readOnly: false,
+      isBinary: false,
+      encoding
     };
   }
 
   writeFile(agentId: string, relativePath: string, content: string): { path: string; bytes: number } {
     const root = this.getWorkspaceRoot(agentId);
     const safePath = SandboxGuard.resolveSafePath(root, relativePath);
+    const ext = path.extname(safePath).toLowerCase();
+    if (BINARY_EXTENSIONS.has(ext)) {
+      throw new Error(
+        `Cannot overwrite binary file "${relativePath}" through the text editor (protected by WorkspaceManager).`
+      );
+    }
     const parent = path.dirname(safePath);
 
     if (!fs.existsSync(parent)) {

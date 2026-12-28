@@ -289,4 +289,52 @@ describe('Phase 5 — Tool System, WorkspaceWriteLock, 3-tier PermissionMode & G
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('protects binary .doc/.png files from overwrite, previews Russian UTF-16LE .doc, and decodes Windows-1251 .txt', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bavanexus-p7-bin-'));
+    try {
+      const wm = new WorkspaceManager(tmpDir);
+      const root = wm.ensureIsolatedWorkspace('workspace');
+
+      // 1. Simulated legacy binary Word .doc (OLE2 header + UTF-16LE Russian prose)
+      const oleHeader = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0x00]);
+      const docText = Buffer.from(
+        'Жизненный цикл компонента React: componentDidMount и обновление состояния.',
+        'utf16le'
+      );
+      fs.writeFileSync(path.join(root, 'react-guide.doc'), Buffer.concat([oleHeader, docText]));
+
+      const docRes = wm.readFile('workspace', 'react-guide.doc');
+      expect(docRes.readOnly).toBe(true);
+      expect(docRes.isBinary).toBe(true);
+      expect(docRes.encoding).toBe('doc-preview');
+      expect(docRes.content).toContain('Жизненный цикл компонента React');
+      expect(() => wm.writeFile('workspace', 'react-guide.doc', 'corrupt')).toThrow(
+        /Cannot overwrite binary file/i
+      );
+
+      // 2. Windows-1251 (CP1251) encoded Russian text file: "Привет React"
+      // П(0xCF) р(0xF0) и(0xE8) в(0xE2) е(0xE5) т(0xF2)
+      const cp1251Buf = Buffer.from([0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2, 0x20, 0x52, 0x65, 0x61, 0x63, 0x74]);
+      fs.writeFileSync(path.join(root, 'notes-cp1251.txt'), cp1251Buf);
+
+      const cpRes = wm.readFile('workspace', 'notes-cp1251.txt');
+      expect(cpRes.readOnly).toBe(false);
+      expect(cpRes.isBinary).toBe(false);
+      expect(cpRes.encoding).toBe('windows-1251');
+      expect(cpRes.content).toBe('Привет React');
+
+      // 3. Binary PNG image
+      fs.writeFileSync(path.join(root, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]));
+      const pngRes = wm.readFile('workspace', 'logo.png');
+      expect(pngRes.readOnly).toBe(true);
+      expect(pngRes.isBinary).toBe(true);
+      expect(pngRes.content).toBe('');
+      expect(() => wm.writeFile('workspace', 'logo.png', 'corrupt')).toThrow(
+        /Cannot overwrite binary file/i
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

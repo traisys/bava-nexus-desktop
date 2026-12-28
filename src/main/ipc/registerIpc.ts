@@ -3,6 +3,7 @@ import type {
   AgentLogEntry,
   AgentSnapshot,
   ApprovalDecision,
+  WorkspaceFileContent,
   WorkspaceFileEntry
 } from '@shared/agentTypes';
 import type { ChatMessage, ChatSession, ChatTurnResult } from '@shared/chatTypes';
@@ -121,7 +122,7 @@ export function registerIpcHandlers(
 
   ipcMain.handle(
     IPC_CHANNELS.AGENTS_READ_FILE,
-    (_event, agentId: unknown, relativePath: unknown): { path: string; content: string; lines: number } => {
+    (_event, agentId: unknown, relativePath: unknown): WorkspaceFileContent => {
       return agentManager.readWorkspaceFile(
         assertNonEmptyString(agentId, 'agentId'),
         assertNonEmptyString(relativePath, 'relativePath')

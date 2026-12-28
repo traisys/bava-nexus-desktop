@@ -3,6 +3,7 @@ import type {
   AgentLogEntry,
   AgentSnapshot,
   ApprovalDecision,
+  WorkspaceFileContent,
   WorkspaceFileEntry
 } from '@shared/agentTypes';
 import type {
@@ -57,10 +58,7 @@ const bavaNexusApi: BavaNexusAPI = {
     clearLogs: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.AGENTS_CLEAR_LOGS),
     listFiles: (agentId: string): Promise<WorkspaceFileEntry[]> =>
       ipcRenderer.invoke(IPC_CHANNELS.AGENTS_LIST_FILES, agentId),
-    readFile: (
-      agentId: string,
-      relativePath: string
-    ): Promise<{ path: string; content: string; lines: number }> =>
+    readFile: (agentId: string, relativePath: string): Promise<WorkspaceFileContent> =>
       ipcRenderer.invoke(IPC_CHANNELS.AGENTS_READ_FILE, agentId, relativePath),
     writeFile: (
       agentId: string,

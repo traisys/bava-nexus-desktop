@@ -78,6 +78,8 @@ export const en = {
   'workspace.emptyFolderDesc':
     'Select a provider and access mode in the chat panel on the right, then ask Coding Agent to create your project files here.',
   'workspace.saveFile': 'Save',
+  'workspace.readOnlyBadge': 'Read-Only Preview',
+  'workspace.binaryNoPreview': 'Binary file cannot be edited as plain text. Original file is protected from modification.',
 
   // Bottom Drawer
   'drawer.powershell': 'PowerShell',

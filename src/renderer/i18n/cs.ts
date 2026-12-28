@@ -80,6 +80,8 @@ export const cs: Record<TranslationKey, string> = {
   'workspace.emptyFolderDesc':
     'Vyberte poskytovatele a úroveň přístupu v pravém panelu a zadejte Coding Agentovi úkol pro vytvoření projektu v této složce.',
   'workspace.saveFile': 'Uložit',
+  'workspace.readOnlyBadge': 'Náhled jen pro čtení',
+  'workspace.binaryNoPreview': 'Binární soubor nelze upravovat jako prostý text. Původní soubor je chráněn před poškozením.',
 
   // Bottom Drawer
   'drawer.powershell': 'PowerShell',

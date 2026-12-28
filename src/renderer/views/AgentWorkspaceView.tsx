@@ -107,6 +107,9 @@ export function AgentWorkspaceView(): ReactElement {
   const [selectedFile, setSelectedFile] = useState<string>('');
   const [fileContent, setFileContent] = useState<string>('');
   const [savedContent, setSavedContent] = useState<string>('');
+  const [fileReadOnly, setFileReadOnly] = useState<boolean>(false);
+  const [fileEncoding, setFileEncoding] = useState<string>('utf-8');
+  const [fileNotice, setFileNotice] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [copiedFile, setCopiedFile] = useState<boolean>(false);
   const [savingFile, setSavingFile] = useState<boolean>(false);
@@ -117,7 +120,7 @@ export function AgentWorkspaceView(): ReactElement {
   const dialogueScrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeAgent = agents.find((a) => a.id === selectedAgentId) ?? agents[0];
-  const isDirty = selectedFile.length > 0 && fileContent !== savedContent;
+  const isDirty = !fileReadOnly && selectedFile.length > 0 && fileContent !== savedContent;
 
   // Auto-scroll agent dialogue to latest message / approval card / running indicator
   useEffect(() => {
@@ -204,12 +207,18 @@ export function AgentWorkspaceView(): ReactElement {
         if (!mounted) return;
         setFileContent(res.content);
         setSavedContent(res.content);
+        setFileReadOnly(Boolean(res.readOnly));
+        setFileEncoding(res.encoding || 'utf-8');
+        setFileNotice(res.notice ?? null);
       })
       .catch((err) => {
         if (!mounted) return;
         setFileError(err instanceof Error ? err.message : String(err));
         setFileContent('');
         setSavedContent('');
+        setFileReadOnly(false);
+        setFileEncoding('utf-8');
+        setFileNotice(null);
       });
     return () => {
       mounted = false;
@@ -343,27 +352,76 @@ export function AgentWorkspaceView(): ReactElement {
           bgcolor: 'background.default'
         }}
       >
-        <Box
-          component="textarea"
-          data-testid="workspace-code-editor"
-          value={fileContent}
-          onChange={(e) => setFileContent(e.target.value)}
-          spellCheck={false}
-          sx={{
-            flex: 1,
-            width: '100%',
-            resize: 'none',
-            border: 0,
-            outline: 'none',
-            p: 2,
-            bgcolor: 'background.default',
-            color: 'text.primary',
-            fontFamily: theme.custom.fontMono,
-            fontSize: '0.8rem',
-            lineHeight: 1.65,
-            tabSize: 2
-          }}
-        />
+        {(fileReadOnly || fileNotice) && (
+          <Box
+            data-testid="workspace-readonly-banner"
+            sx={{
+              px: 2,
+              py: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1,
+              borderBottom: 1,
+              borderColor: 'border.subtle',
+              bgcolor: alpha(theme.palette.warning.main, 0.1)
+            }}
+          >
+            <Typography variant="caption" color="warning.main" sx={{ fontWeight: 500 }}>
+              {fileNotice ?? t('workspace.binaryNoPreview')}
+            </Typography>
+            <Chip
+              size="small"
+              color="warning"
+              variant="outlined"
+              label={`${t('workspace.readOnlyBadge')} · ${fileEncoding}`}
+              sx={{ height: 20, fontSize: '0.68rem', fontFamily: theme.custom.fontMono }}
+            />
+          </Box>
+        )}
+        {fileReadOnly && !fileContent ? (
+          <Box
+            sx={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              p: 3,
+              textAlign: 'center'
+            }}
+          >
+            <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 440 }}>
+              {t('workspace.binaryNoPreview')}
+            </Typography>
+          </Box>
+        ) : (
+          <Box
+            component="textarea"
+            data-testid="workspace-code-editor"
+            value={fileContent}
+            readOnly={fileReadOnly}
+            onChange={(e) => {
+              if (!fileReadOnly) {
+                setFileContent(e.target.value);
+              }
+            }}
+            spellCheck={false}
+            sx={{
+              flex: 1,
+              width: '100%',
+              resize: 'none',
+              border: 0,
+              outline: 'none',
+              p: 2,
+              bgcolor: 'background.default',
+              color: 'text.primary',
+              fontFamily: theme.custom.fontMono,
+              fontSize: '0.8rem',
+              lineHeight: 1.65,
+              tabSize: 2
+            }}
+          />
+        )}
       </Box>
     );
   };

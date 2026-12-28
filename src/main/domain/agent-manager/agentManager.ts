@@ -2,6 +2,7 @@ import type {
   AgentLogEntry,
   AgentSnapshot,
   ApprovalDecision,
+  WorkspaceFileContent,
   WorkspaceFileEntry
 } from '@shared/agentTypes';
 import type { PermissionMode } from '@shared/types';
@@ -175,7 +176,7 @@ export class AgentManager {
     }
   }
 
-  readWorkspaceFile(agentId: string, relativePath: string): { path: string; content: string; lines: number } {
+  readWorkspaceFile(agentId: string, relativePath: string): WorkspaceFileContent {
     this.requireAgent(agentId);
     return this.workspaceManager.readFile(agentId, relativePath);
   }

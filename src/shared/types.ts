@@ -2,6 +2,7 @@ import type {
   AgentLogEntry,
   AgentSnapshot,
   ApprovalDecision,
+  WorkspaceFileContent,
   WorkspaceFileEntry
 } from './agentTypes';
 import type { ChatAPI } from './chatTypes';
@@ -70,7 +71,7 @@ export interface AgentsAPI {
   getLogs: () => Promise<AgentLogEntry[]>;
   clearLogs: () => Promise<void>;
   listFiles: (agentId: string) => Promise<WorkspaceFileEntry[]>;
-  readFile: (agentId: string, relativePath: string) => Promise<{ path: string; content: string; lines: number }>;
+  readFile: (agentId: string, relativePath: string) => Promise<WorkspaceFileContent>;
   writeFile: (agentId: string, relativePath: string, content: string) => Promise<{ path: string; bytes: number }>;
   runTerminal: (agentId: string, command: string) => Promise<{ ok: boolean; output: string }>;
   selectWorkspace: (agentId: string) => Promise<AgentSnapshot | null>;
