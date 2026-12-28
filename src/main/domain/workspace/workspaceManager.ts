@@ -105,9 +105,16 @@ export function extractLegacyDocText(buf: Buffer): string {
   try {
     const decoded = new TextDecoder('windows-1251').decode(buf);
     const cpRuns = decoded
-      .split(/[\x00-\x08\x0b\x0c\x0e-\x1f]+/)
-      .map((s) => s.replace(/\r\n?/g, '\n').trim())
-      .filter((s) => s.length >= 24 && /[A-Za-z\u0400-\u04FF]{4,}/.test(s) && !isOleMetadataNoise(s));
+      .split(/[\x00-\x08\x0b\x0c\x0e-\x1f\uFFFD]+/)
+      .map((s) => s.replace(/\r\n?/g, '\n').replace(/[ \t]{2,}/g, ' ').trim())
+      .filter((s) => {
+        if (s.length < 32 || isOleMetadataNoise(s)) return false;
+        const cleanChars = (
+          s.match(/[A-Za-z0-9\u0400-\u04FF\s.,:;!?()"'\-—–/%+*=<>[\]{}]/g) ?? []
+        ).length;
+        const words = s.match(/[A-Za-z\u0400-\u04FF]{3,}/g) ?? [];
+        return cleanChars / s.length >= 0.88 && words.length >= 4;
+      });
     return cpRuns.join('\n\n').trim().slice(0, 120_000);
   } catch {
     return '';

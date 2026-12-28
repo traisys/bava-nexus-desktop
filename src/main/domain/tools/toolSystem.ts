@@ -194,14 +194,14 @@ export class ToolSystem {
   private registerBuiltInTools(): void {
     this.register({
       name: 'list_dir',
-      description: 'List files and directories inside the agent workspace root',
+      description: 'List up to 80 files and directories inside the agent workspace root',
       riskTier: 'read-only',
       formatPreview: (args) => `list_dir(${optionalStringArg(args, 'path', '.')})`,
       execute: async (ctx, args) => {
         const subPath = optionalStringArg(args, 'path', '.');
-        const entries = this.workspaceManager.listFiles(ctx.agentId, subPath, 40);
+        const entries = this.workspaceManager.listFiles(ctx.agentId, subPath, 80);
         const preview = entries
-          .slice(0, 12)
+          .slice(0, 80)
           .map((e) => `${e.type === 'directory' ? '[DIR]' : '[FILE]'} ${e.relativePath}`)
           .join('\n');
         return {
@@ -214,7 +214,8 @@ export class ToolSystem {
 
     this.register({
       name: 'read_file',
-      description: 'Read a UTF-8 file inside the sandboxed agent workspace',
+      description:
+        'Read a file inside the sandboxed workspace (supports UTF-8, Windows-1251, and text extraction from .doc/.docx)',
       riskTier: 'read-only',
       formatPreview: (args) => `read_file(${optionalStringArg(args, 'path', '')})`,
       execute: async (ctx, args) => {
@@ -223,8 +224,8 @@ export class ToolSystem {
         const snippet = file.content.split(/\r?\n/).slice(0, 250).join('\n').slice(0, 16_000);
         return {
           ok: true,
-          summary: `Read ${file.path} (${file.lines} lines)`,
-          output: snippet
+          summary: `Read ${file.path} (${file.lines} lines, ${file.encoding})`,
+          output: snippet || file.notice || '(empty file)'
         };
       }
     });

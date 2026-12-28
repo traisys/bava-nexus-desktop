@@ -34,7 +34,8 @@ const GEMINI_TOOL_DECLARATIONS = [
     functionDeclarations: [
       {
         name: 'list_dir',
-        description: 'List files and subdirectories inside the active workspace folder.',
+        description:
+          'List up to 80 files and subdirectories inside the active workspace folder. Prefer this over run_shell Get-ChildItem.',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -44,7 +45,8 @@ const GEMINI_TOOL_DECLARATIONS = [
       },
       {
         name: 'read_file',
-        description: 'Read UTF-8 text content of a file inside the workspace.',
+        description:
+          'Read text content of a file inside the workspace. Automatically decodes UTF-8, Windows-1251, and extracts readable text from Word .doc and .docx documents. Always use read_file instead of run_shell Get-Content.',
         parameters: {
           type: 'OBJECT',
           properties: {
@@ -90,7 +92,8 @@ const GEMINI_TOOL_DECLARATIONS = [
       },
       {
         name: 'run_shell',
-        description: 'Run a PowerShell command inside the workspace root (e.g. build/test/verify).',
+        description:
+          'Run a PowerShell command inside the workspace root (e.g. build/test/verify). Do NOT use Get-Content to read .doc/.docx/text files — use read_file instead.',
         parameters: {
           type: 'OBJECT',
           properties: {
