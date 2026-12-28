@@ -79,6 +79,16 @@ export interface StartOrchestratorRunPayload {
   goal: string;
 }
 
+export interface OrchestratorAPI {
+  listTemplates: () => Promise<OrchestratorTemplate[]>;
+  listRuns: () => Promise<OrchestratorPipelineRun[]>;
+  getRun: (runId: string) => Promise<OrchestratorPipelineRun | null>;
+  startRun: (payload: StartOrchestratorRunPayload) => Promise<OrchestratorPipelineRun>;
+  cancelRun: (runId: string) => Promise<OrchestratorPipelineRun | null>;
+  deleteRun: (runId: string) => Promise<void>;
+  onRunUpdated: (listener: (run: OrchestratorPipelineRun) => void) => () => void;
+}
+
 export const ORCHESTRATOR_TEMPLATES: OrchestratorTemplate[] = [
   {
     id: 'research_to_code',

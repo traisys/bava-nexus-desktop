@@ -14,6 +14,11 @@ import type {
 } from '@shared/chatTypes';
 import { IPC_CHANNELS } from '@shared/ipc';
 import type {
+  OrchestratorPipelineRun,
+  OrchestratorTemplate,
+  StartOrchestratorRunPayload
+} from '@shared/orchestratorTypes';
+import type {
   AgentModelAssignment,
   ProviderConfigUpdateInput,
   ProviderConfigView,
@@ -133,6 +138,29 @@ const bavaNexusApi: BavaNexusAPI = {
       ipcRenderer.invoke(IPC_CHANNELS.RAG_REINDEX_COLLECTION, collectionId),
     search: (input: RagSearchInput): Promise<RagSearchHit[]> =>
       ipcRenderer.invoke(IPC_CHANNELS.RAG_SEARCH, input)
+  },
+  orchestrator: {
+    listTemplates: (): Promise<OrchestratorTemplate[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.ORCHESTRATOR_LIST_TEMPLATES),
+    listRuns: (): Promise<OrchestratorPipelineRun[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.ORCHESTRATOR_LIST_RUNS),
+    getRun: (runId: string): Promise<OrchestratorPipelineRun | null> =>
+      ipcRenderer.invoke(IPC_CHANNELS.ORCHESTRATOR_GET_RUN, runId),
+    startRun: (payload: StartOrchestratorRunPayload): Promise<OrchestratorPipelineRun> =>
+      ipcRenderer.invoke(IPC_CHANNELS.ORCHESTRATOR_START_RUN, payload),
+    cancelRun: (runId: string): Promise<OrchestratorPipelineRun | null> =>
+      ipcRenderer.invoke(IPC_CHANNELS.ORCHESTRATOR_CANCEL_RUN, runId),
+    deleteRun: (runId: string): Promise<void> =>
+      ipcRenderer.invoke(IPC_CHANNELS.ORCHESTRATOR_DELETE_RUN, runId),
+    onRunUpdated: (listener: (run: OrchestratorPipelineRun) => void): (() => void) => {
+      const handler = (_event: IpcRendererEvent, run: OrchestratorPipelineRun): void => {
+        listener(run);
+      };
+      ipcRenderer.on(IPC_CHANNELS.ORCHESTRATOR_RUN_EVENT, handler);
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.ORCHESTRATOR_RUN_EVENT, handler);
+      };
+    }
   }
 };
 

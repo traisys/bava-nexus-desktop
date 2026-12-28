@@ -5,6 +5,7 @@ import type {
   WorkspaceFileEntry
 } from './agentTypes';
 import type { ChatAPI } from './chatTypes';
+import type { OrchestratorAPI } from './orchestratorTypes';
 import type { ProvidersAPI } from './providerTypes';
 import type { RagAPI } from './ragTypes';
 
@@ -90,6 +91,7 @@ export interface BavaNexusAPI {
   providers: ProvidersAPI;
   chat: ChatAPI;
   rag: RagAPI;
+  orchestrator: OrchestratorAPI;
 }
 
 export function isThemeId(value: unknown): value is ThemeId {

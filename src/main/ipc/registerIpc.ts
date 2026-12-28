@@ -7,6 +7,10 @@ import type {
 } from '@shared/agentTypes';
 import type { ChatMessage, ChatSession, ChatTurnResult } from '@shared/chatTypes';
 import { IPC_CHANNELS } from '@shared/ipc';
+import type {
+  OrchestratorPipelineRun,
+  OrchestratorTemplate
+} from '@shared/orchestratorTypes';
 import {
   isProviderId,
   type AgentModelAssignment,
@@ -17,6 +21,7 @@ import type { RagCollection, RagDocument, RagSearchHit } from '@shared/ragTypes'
 import type { AppPreferences, PlatformInfo } from '@shared/types';
 import { AgentManager } from '../domain/agent-manager/agentManager';
 import { ChatService } from '../domain/chat/chatService';
+import { AgentOrchestrator } from '../domain/orchestrator/agentOrchestrator';
 import { ModelProviderGateway } from '../domain/providers/modelProviderGateway';
 import { RagEngine } from '../domain/rag/ragEngine';
 import { PreferencesRepository } from '../storage/preferencesRepo';
@@ -40,7 +45,8 @@ export function registerIpcHandlers(
   agentManager: AgentManager,
   providerGateway: ModelProviderGateway,
   chatService: ChatService,
-  ragEngine: RagEngine
+  ragEngine: RagEngine,
+  orchestrator: AgentOrchestrator
 ): void {
   ipcMain.handle(IPC_CHANNELS.PREFERENCES_GET, (): AppPreferences => {
     return preferencesRepo.get();
@@ -314,5 +320,44 @@ export function registerIpcHandlers(
 
   ipcMain.handle(IPC_CHANNELS.RAG_SEARCH, (_event, input: unknown): RagSearchHit[] => {
     return ragEngine.search(input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ORCHESTRATOR_LIST_TEMPLATES, (): OrchestratorTemplate[] => {
+    return orchestrator.listTemplates();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ORCHESTRATOR_LIST_RUNS, (): OrchestratorPipelineRun[] => {
+    return orchestrator.listRuns();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.ORCHESTRATOR_GET_RUN,
+    (_event, runId: unknown): OrchestratorPipelineRun | null => {
+      return orchestrator.getRun(assertNonEmptyString(runId, 'runId'));
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.ORCHESTRATOR_START_RUN,
+    (_event, payload: unknown): OrchestratorPipelineRun => {
+      if (typeof payload !== 'object' || payload === null) {
+        throw new Error('Invalid startRun payload: expected object');
+      }
+      const record = payload as Record<string, unknown>;
+      const templateId = assertNonEmptyString(record.templateId, 'templateId');
+      const goal = assertNonEmptyString(record.goal, 'goal');
+      return orchestrator.startRun(templateId, goal);
+    }
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.ORCHESTRATOR_CANCEL_RUN,
+    (_event, runId: unknown): OrchestratorPipelineRun | null => {
+      return orchestrator.cancelRun(assertNonEmptyString(runId, 'runId'));
+    }
+  );
+
+  ipcMain.handle(IPC_CHANNELS.ORCHESTRATOR_DELETE_RUN, (_event, runId: unknown): void => {
+    orchestrator.deleteRun(assertNonEmptyString(runId, 'runId'));
   });
 }

@@ -38,5 +38,12 @@ export const IPC_CHANNELS = {
   RAG_ADD_DOCUMENTS_DIALOG: 'bavanexus:rag:addDocumentsDialog',
   RAG_DELETE_DOCUMENT: 'bavanexus:rag:deleteDocument',
   RAG_REINDEX_COLLECTION: 'bavanexus:rag:reindexCollection',
-  RAG_SEARCH: 'bavanexus:rag:search'
+  RAG_SEARCH: 'bavanexus:rag:search',
+  ORCHESTRATOR_LIST_TEMPLATES: 'bavanexus:orchestrator:listTemplates',
+  ORCHESTRATOR_LIST_RUNS: 'bavanexus:orchestrator:listRuns',
+  ORCHESTRATOR_GET_RUN: 'bavanexus:orchestrator:getRun',
+  ORCHESTRATOR_START_RUN: 'bavanexus:orchestrator:startRun',
+  ORCHESTRATOR_CANCEL_RUN: 'bavanexus:orchestrator:cancelRun',
+  ORCHESTRATOR_DELETE_RUN: 'bavanexus:orchestrator:deleteRun',
+  ORCHESTRATOR_RUN_EVENT: 'bavanexus:orchestrator:runEvent'
 } as const;

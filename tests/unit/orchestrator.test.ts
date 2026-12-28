@@ -4,11 +4,16 @@ import path from 'path';
 import { describe, expect, it } from 'vitest';
 import {
   AgentOrchestrator,
+  createAgentManagerRunner,
   validateStageGraph,
   type OrchestratorAgentRunner
 } from '../../src/main/domain/orchestrator/agentOrchestrator';
+import { AgentManager } from '../../src/main/domain/agent-manager/agentManager';
+import { SandboxProvider } from '../../src/main/domain/providers/sandboxProvider';
+import { RagEngine } from '../../src/main/domain/rag/ragEngine';
 import { BavaDatabase } from '../../src/main/storage/database';
 import { OrchestratorRepository } from '../../src/main/storage/orchestratorRepo';
+import { RagRepository } from '../../src/main/storage/ragRepo';
 
 describe('Phase 7 — Multi-Agent Orchestrator Engine & SQLite Persistence', () => {
   it('executes sequential pipeline with structured artifact handoffs and persists across SQLite restart', async () => {
@@ -200,5 +205,40 @@ describe('Phase 7 — Multi-Agent Orchestrator Engine & SQLite Persistence', () 
         }
       ])
     ).toThrow(/cycle/i);
+  });
+
+  it('runs rag_parallel_synthesis end-to-end through real AgentManager, SandboxProvider, and RagEngine', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bavanexus-p7-e2e-int-'));
+    try {
+      const db = await BavaDatabase.open(path.join(tmpDir, 'int.db'));
+      const ragEngine = new RagEngine(new RagRepository(db));
+      ragEngine.listCollections();
+
+      const agentManager = new AgentManager({
+        workspaceRoot: path.join(tmpDir, 'workspaces'),
+        provider: new SandboxProvider(5),
+        ragEngine
+      });
+
+      const orch = new AgentOrchestrator(
+        new OrchestratorRepository(db),
+        createAgentManagerRunner(agentManager)
+      );
+
+      const started = orch.startRun('rag_parallel_synthesis', 'Verify SandboxGuard security rules');
+      const finished = await orch.waitForRun(started.id);
+
+      expect(finished?.status).toBe('completed');
+      expect(finished?.stages.every((s) => s.status === 'completed')).toBe(true);
+      expect(finished?.stages.find((s) => s.id === 'knowledge')?.outputContent).toContain(
+        'Local RAG Evidence'
+      );
+      expect(finished?.stages.find((s) => s.id === 'coding')?.outputContent).toContain(
+        'Implementation & Patch Plan'
+      );
+      db.close();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

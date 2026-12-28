@@ -5,6 +5,10 @@ import type { ThemeId } from '@shared/types';
 import { IPC_CHANNELS } from '@shared/ipc';
 import { AgentManager } from './domain/agent-manager/agentManager';
 import { ChatService } from './domain/chat/chatService';
+import {
+  AgentOrchestrator,
+  createAgentManagerRunner
+} from './domain/orchestrator/agentOrchestrator';
 import { ModelProviderGateway } from './domain/providers/modelProviderGateway';
 import { RagEngine } from './domain/rag/ragEngine';
 import { policyFromPermissionMode } from './domain/security/sandboxGuard';
@@ -12,6 +16,7 @@ import { ElectronSecretCipher } from './domain/security/secretStore';
 import { registerIpcHandlers } from './ipc/registerIpc';
 import { ChatRepository } from './storage/chatRepo';
 import { BavaDatabase } from './storage/database';
+import { OrchestratorRepository } from './storage/orchestratorRepo';
 import { PreferencesRepository } from './storage/preferencesRepo';
 import { ProvidersRepository } from './storage/providersRepo';
 import { RagRepository } from './storage/ragRepo';
@@ -182,7 +187,20 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  registerIpcHandlers(preferencesRepo, agentManager, providerGateway, chatService, ragEngine);
+  const orchestratorRepo = new OrchestratorRepository(database);
+  const orchestrator = new AgentOrchestrator(
+    orchestratorRepo,
+    createAgentManagerRunner(agentManager)
+  );
+
+  registerIpcHandlers(
+    preferencesRepo,
+    agentManager,
+    providerGateway,
+    chatService,
+    ragEngine,
+    orchestrator
+  );
   updateSplashProgress(splash, 68, 'Initializing Agent Core & Sandbox Guard...');
 
   const mainWindow = createMainWindow(initialPrefs.theme, skipSplash);
@@ -196,6 +214,12 @@ async function bootstrap(): Promise<void> {
   agentManager.subscribeLog((entry) => {
     if (!mainWindow.isDestroyed()) {
       mainWindow.webContents.send(IPC_CHANNELS.AGENTS_LOG_EVENT, entry);
+    }
+  });
+
+  orchestrator.subscribeRun((run) => {
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(IPC_CHANNELS.ORCHESTRATOR_RUN_EVENT, run);
     }
   });
 
