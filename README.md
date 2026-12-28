@@ -16,6 +16,7 @@ BavaNexus treats Large Language Models not as simple chat windows, but as reason
 - **General AI Chat:** Standalone multi-session chat powered directly by your configured Model Provider Gateway (SQLite history, copy/regenerate, live provider & model switcher).
 - **Tool System & Security Guardrails:** Strict workspace directory sandboxing (`SandboxGuard`), `WorkspaceWriteLock`, 3-tier access policies (`Strict`, `Auto-Edit`, `Full Auto`), explicit `Approve` / `Deny` gates, encrypted API key storage (`safeStorage`), and secret-free logs.
 - **Local Knowledge & RAG:** Zero-Python local document ingestion (`.md`, `.txt`, `.json`, `.csv`, `.pdf`, source code), overlapping chunking, TF-IDF citation-backed retrieval in SQLite, and reusable `rag_search` agent tool.
+- **Multi-Agent Orchestrator:** DAG-based sequential and parallel multi-agent pipelines (`Research`, `Knowledge`, `Coding`, `Workspace`) with structured Markdown/JSON artifact handoffs, automatic retries, `Stop / Kill` cancellation, and SQLite run history.
 - **Built-in Help & Docs Center:** Interactive FAQ, Agents & Tech guide, and bundled read-only Markdown viewer for the repository's own architecture & specs.
 - **Bilingual Desktop UI (`EN` / `CS`):** Instant runtime switching between **English** and **Czech**, paired with a 3-theme MUI engine (**Cyber Emerald**, **Deep Indigo**, **Titanium Slate**).
 

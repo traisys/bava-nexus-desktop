@@ -1,6 +1,6 @@
 {
   "name": "bava-nexus-desktop",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "BavaNexus Desktop — Modular Multi-Agent AI Platform",
   "private": true,
   "main": "./out/main/index.js",

@@ -10,6 +10,7 @@ import uatPhase3Md from '@repo/docs/qa/UAT_PHASE_3.md?raw';
 import uatPhase4Md from '@repo/docs/qa/UAT_PHASE_4.md?raw';
 import uatPhase5Md from '@repo/docs/qa/UAT_PHASE_5.md?raw';
 import uatPhase6Md from '@repo/docs/qa/UAT_PHASE_6.md?raw';
+import uatPhase7Md from '@repo/docs/qa/UAT_PHASE_7.md?raw';
 import specPhase2Md from '@repo/docs/specs/PHASE_2_APP_SHELL.md?raw';
 import specPhase3Md from '@repo/docs/specs/PHASE_3_AGENT_CORE.md?raw';
 import specPhase35Md from '@repo/docs/specs/PHASE_3_5_HELP_DOCS.md?raw';
@@ -17,6 +18,7 @@ import specPhase4Md from '@repo/docs/specs/PHASE_4_MODEL_PROVIDER_GATEWAY.md?raw
 import specPhase45Md from '@repo/docs/specs/PHASE_4_5_GENERAL_CHAT.md?raw';
 import specPhase5Md from '@repo/docs/specs/PHASE_5_SPECIALIZED_AGENTS_TOOLS.md?raw';
 import specPhase6Md from '@repo/docs/specs/PHASE_6_LOCAL_RAG.md?raw';
+import specPhase7Md from '@repo/docs/specs/PHASE_7_ORCHESTRATOR.md?raw';
 
 export type BlueprintDocGroup = 'governance' | 'architecture' | 'specs';
 
@@ -48,7 +50,7 @@ export const BLUEPRINT_PHASES: readonly BlueprintPhase[] = [
   { id: 'phase-4-5', code: 'P4.5', version: 'v0.3.1', title: 'AI Chat', status: 'done' },
   { id: 'phase-5', code: 'P5', version: 'v0.4.0', title: 'Tools & Agents', status: 'done' },
   { id: 'phase-6', code: 'P6', version: 'v0.5.0', title: 'Local RAG', status: 'done' },
-  { id: 'phase-7', code: 'P7', version: 'v0.6.0', title: 'Orchestrator', status: 'planned' },
+  { id: 'phase-7', code: 'P7', version: 'v0.6.0', title: 'Orchestrator', status: 'done' },
   { id: 'phase-8', code: 'P8', version: 'v1.0.0', title: 'QA & Release', status: 'planned' }
 ] as const;
 
@@ -94,6 +96,13 @@ export const BLUEPRINT_DOCS: readonly BlueprintDocEntry[] = [
     path: 'design/design.md',
     group: 'architecture',
     content: designMd
+  },
+  {
+    id: 'spec-phase-7',
+    title: 'Phase 7 Spec — Multi-Agent Orchestrator',
+    path: 'docs/specs/PHASE_7_ORCHESTRATOR.md',
+    group: 'specs',
+    content: specPhase7Md
   },
   {
     id: 'spec-phase-6',
@@ -150,6 +159,13 @@ export const BLUEPRINT_DOCS: readonly BlueprintDocEntry[] = [
     path: 'docs/qa/TESTING_STRATEGY.md',
     group: 'specs',
     content: testingStrategyMd
+  },
+  {
+    id: 'uat-phase-7',
+    title: 'UAT Report — Phase 7',
+    path: 'docs/qa/UAT_PHASE_7.md',
+    group: 'specs',
+    content: uatPhase7Md
   },
   {
     id: 'uat-phase-6',
