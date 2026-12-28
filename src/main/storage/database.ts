@@ -121,6 +121,15 @@ export class BavaDatabase {
         terms_json    TEXT NOT NULL
       );
     `);
+    this.db.run(`
+      CREATE TABLE IF NOT EXISTS orchestrator_runs (
+        id            TEXT PRIMARY KEY,
+        template_id   TEXT NOT NULL,
+        status        TEXT NOT NULL,
+        created_at    TEXT NOT NULL,
+        payload_json  TEXT NOT NULL
+      );
+    `);
     this.persist();
   }
 
