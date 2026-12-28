@@ -1,125 +1,229 @@
-import { useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
+import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import CodeOutlinedIcon from '@mui/icons-material/CodeOutlined';
+import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
-import ReplayRoundedIcon from '@mui/icons-material/ReplayRounded';
-import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
+import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
-import SkipNextRoundedIcon from '@mui/icons-material/SkipNextRounded';
-import { Box, Button, ButtonBase, Paper, Stack, Typography } from '@mui/material';
+import StopRoundedIcon from '@mui/icons-material/StopRounded';
+import {
+  Alert,
+  Box,
+  Button,
+  ButtonBase,
+  Chip,
+  CircularProgress,
+  IconButton,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
+  Tab,
+  Tabs,
+  TextField,
+  Tooltip,
+  Typography
+} from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
+import type {
+  OrchestratorPipelineRun,
+  OrchestratorStageRun,
+  OrchestratorStageStatus,
+  OrchestratorTemplate
+} from '@shared/orchestratorTypes';
+import { MarkdownViewer } from '../components/MarkdownViewer';
 import { useI18n } from '../i18n/I18nProvider';
 
-interface StageDef {
-  index: number;
-  code: string;
-  agent: string;
-  desc: string;
-  model: string;
-  metrics: string;
-  inputArtifact: string;
-  outputArtifact: string;
-  traceNotes: string[];
-  payload: string;
-  icon: ReactElement;
+function getAgentIcon(agentId: OrchestratorStageRun['agentId']): ReactElement {
+  switch (agentId) {
+    case 'coding':
+      return <CodeOutlinedIcon sx={{ fontSize: 18 }} />;
+    case 'knowledge':
+      return <MenuBookOutlinedIcon sx={{ fontSize: 18 }} />;
+    case 'workspace':
+      return <FolderOutlinedIcon sx={{ fontSize: 18 }} />;
+    case 'research':
+    default:
+      return <SearchOutlinedIcon sx={{ fontSize: 18 }} />;
+  }
 }
 
-const STAGES: StageDef[] = [
-  {
-    index: 0,
-    code: 'STAGE 01',
-    agent: 'Research Agent',
-    desc: 'Spec synthesis & API constraints',
-    model: 'gemini-2.5-pro',
-    metrics: '1.8s · 3,420 tok',
-    inputArtifact: 'SPEC_PHASE_1.md',
-    outputArtifact: 'research_brief.json',
-    traceNotes: [
-      '01. Parsed docs/specs/PHASE_2_APP_SHELL.md',
-      '02. Verified IPC allowlist & security guardrails',
-      '03. Emitted typed research_brief.json'
-    ],
-    payload: JSON.stringify(
-      {
-        artifact: 'research_brief.json',
-        producer: 'ResearchAgent',
-        consumer: 'CodingAgent',
-        constraints: ['contextIsolation:true', 'strictTS:true', 'i18n:en+cs']
-      },
-      null,
-      2
-    ),
-    icon: <SearchOutlinedIcon sx={{ fontSize: 18 }} />
-  },
-  {
-    index: 1,
-    code: 'STAGE 02',
-    agent: 'Coding Agent',
-    desc: 'Patch generation & AST verification',
-    model: 'claude-3.7-sonnet',
-    metrics: '4.2s · 8,940 tok',
-    inputArtifact: 'research_brief.json',
-    outputArtifact: 'patch_diff.ts',
-    traceNotes: [
-      '01. Updated BavaAgentCore.dispatch() with policy gate check',
-      '02. Typed ExecutionReceipt return contract in src/agent_core.ts',
-      '03. Prepared Playwright test case tests/agent_core.spec.ts'
-    ],
-    payload: JSON.stringify(
-      {
-        artifact: 'patch_diff.ts',
-        producer: 'CodingAgent',
-        consumer: 'QAPlaywrightAgent',
-        filesModified: ['src/agent_core.ts', 'tools/shell_exec.ts', 'tests/agent_core.spec.ts']
-      },
-      null,
-      2
-    ),
-    icon: <CodeOutlinedIcon sx={{ fontSize: 18 }} />
-  },
-  {
-    index: 2,
-    code: 'STAGE 03',
-    agent: 'QA / Playwright Agent',
-    desc: 'Automated E2E suite & visual diff',
-    model: 'gemini-2.5-flash',
-    metrics: '2.1s · 1,980 tok',
-    inputArtifact: 'patch_diff.ts',
-    outputArtifact: 'playwright_report.json',
-    traceNotes: [
-      '01. Launched Electron test build with BAVANEXUS_SKIP_SPLASH=1',
-      '02. Verified all 6 views, 3 themes, and EN/CS switching',
-      '03. Archived UAT report to docs/qa/UAT_PHASE_2.md'
-    ],
-    payload: JSON.stringify(
-      {
-        artifact: 'playwright_report.json',
-        producer: 'QAPlaywrightAgent',
-        consumer: 'ReleaseGate',
-        passed: 6,
-        failed: 0
-      },
-      null,
-      2
-    ),
-    icon: <ScienceOutlinedIcon sx={{ fontSize: 18 }} />
+function getStatusColor(
+  status: OrchestratorStageStatus | OrchestratorPipelineRun['status']
+): 'success' | 'primary' | 'error' | 'warning' | 'default' {
+  switch (status) {
+    case 'completed':
+      return 'success';
+    case 'running':
+      return 'primary';
+    case 'failed':
+      return 'error';
+    case 'cancelled':
+      return 'warning';
+    default:
+      return 'default';
   }
-];
+}
 
 export function OrchestratorView(): ReactElement {
   const theme = useTheme();
   const { t } = useI18n();
-  const [completedCount, setCompletedCount] = useState<number>(1);
-  const [selectedStage, setSelectedStage] = useState<number>(1);
 
-  const stage = STAGES[selectedStage] ?? STAGES[0];
+  const [templates, setTemplates] = useState<OrchestratorTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('research_to_code');
+  const [goal, setGoal] = useState<string>(
+    'Audit security guardrails and synthesize a modular verification plan'
+  );
+  const [runs, setRuns] = useState<OrchestratorPipelineRun[]>([]);
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [selectedStageId, setSelectedStageId] = useState<string | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<'markdown' | 'json'>('markdown');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [copied, setCopied] = useState<boolean>(false);
 
-  const getStageStatus = (idx: number): 'completed' | 'running' | 'queued' => {
-    if (idx < completedCount) return 'completed';
-    if (idx === completedCount) return 'running';
-    return 'queued';
+  useEffect(() => {
+    let mounted = true;
+    const api = window.bavaNexus?.orchestrator;
+    if (!api) return undefined;
+
+    void Promise.all([api.listTemplates(), api.listRuns()])
+      .then(([tpls, existingRuns]) => {
+        if (!mounted) return;
+        setTemplates(tpls);
+        if (tpls.length > 0) {
+          setSelectedTemplateId((prev) => (tpls.some((x) => x.id === prev) ? prev : tpls[0].id));
+        }
+        setRuns(existingRuns);
+        if (existingRuns.length > 0) {
+          setActiveRunId(existingRuns[0].id);
+          setSelectedStageId(existingRuns[0].stages[0]?.id ?? null);
+        }
+      })
+      .catch((err) => {
+        if (mounted) {
+          setErrorMsg(err instanceof Error ? err.message : String(err));
+        }
+      });
+
+    const unsub = api.onRunUpdated((updatedRun) => {
+      if (!mounted) return;
+      setRuns((prev) => {
+        const exists = prev.some((r) => r.id === updatedRun.id);
+        if (exists) {
+          return prev.map((r) => (r.id === updatedRun.id ? updatedRun : r));
+        }
+        return [updatedRun, ...prev];
+      });
+    });
+
+    return () => {
+      mounted = false;
+      unsub();
+    };
+  }, []);
+
+  const activeRun = useMemo(
+    () => runs.find((r) => r.id === activeRunId) ?? runs[0] ?? null,
+    [runs, activeRunId]
+  );
+
+  const selectedTemplate = useMemo(
+    () => templates.find((tpl) => tpl.id === selectedTemplateId) ?? templates[0] ?? null,
+    [templates, selectedTemplateId]
+  );
+
+  const selectedStage = useMemo(() => {
+    if (!activeRun) return null;
+    return activeRun.stages.find((s) => s.id === selectedStageId) ?? activeRun.stages[0] ?? null;
+  }, [activeRun, selectedStageId]);
+
+  const handleStartPipeline = async (): Promise<void> => {
+    const api = window.bavaNexus?.orchestrator;
+    if (!api || !selectedTemplateId || !goal.trim()) return;
+    setErrorMsg(null);
+    try {
+      const started = await api.startRun({
+        templateId: selectedTemplateId,
+        goal: goal.trim()
+      });
+      setRuns((prev) => [started, ...prev.filter((r) => r.id !== started.id)]);
+      setActiveRunId(started.id);
+      setSelectedStageId(started.stages[0]?.id ?? null);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
   };
+
+  const handleCancelPipeline = async (): Promise<void> => {
+    const api = window.bavaNexus?.orchestrator;
+    if (!api || !activeRun) return;
+    try {
+      const cancelled = await api.cancelRun(activeRun.id);
+      if (cancelled) {
+        setRuns((prev) => prev.map((r) => (r.id === cancelled.id ? cancelled : r)));
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleDeleteRun = async (runId: string): Promise<void> => {
+    const api = window.bavaNexus?.orchestrator;
+    if (!api) return;
+    try {
+      await api.deleteRun(runId);
+      setRuns((prev) => {
+        const next = prev.filter((r) => r.id !== runId);
+        if (activeRunId === runId) {
+          setActiveRunId(next[0]?.id ?? null);
+          setSelectedStageId(next[0]?.stages[0]?.id ?? null);
+        }
+        return next;
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleCopyArtifact = async (): Promise<void> => {
+    if (!selectedStage?.outputContent) return;
+    try {
+      await navigator.clipboard.writeText(selectedStage.outputContent);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard may be unavailable in headless mode
+    }
+  };
+
+  const statusLabel = (status: OrchestratorStageStatus | OrchestratorPipelineRun['status']): string => {
+    switch (status) {
+      case 'completed':
+        return t('orchestrator.status.completed');
+      case 'running':
+        return t('orchestrator.status.running');
+      case 'failed':
+        return t('orchestrator.status.failed');
+      case 'cancelled':
+        return t('orchestrator.status.cancelled');
+      case 'idle':
+        return t('orchestrator.status.idle');
+      case 'queued':
+      default:
+        return t('orchestrator.status.queued');
+    }
+  };
+
+  const isRunning = activeRun?.status === 'running';
+  const completedStages = activeRun
+    ? activeRun.stages.filter((s) => s.status === 'completed').length
+    : 0;
 
   return (
     <Box
@@ -132,6 +236,7 @@ export function OrchestratorView(): ReactElement {
         gap: `${theme.custom.layout.panelGap}px`
       }}
     >
+      {/* Header & Launch Controls */}
       <Paper
         sx={{
           px: 2.5,
@@ -139,317 +244,520 @@ export function OrchestratorView(): ReactElement {
           border: 1,
           borderColor: 'border.subtle',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
+          flexDirection: 'column',
+          gap: 1.75,
           flexShrink: 0
         }}
       >
-        <Box>
-          <Typography variant="h5">{t('orchestrator.title')}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-            {t('orchestrator.subtitle')}
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1}>
-          <Button
-            variant="contained"
-            startIcon={<PlayArrowRoundedIcon />}
-            onClick={() => {
-              setCompletedCount(3);
-              setSelectedStage(2);
-            }}
-          >
-            {t('orchestrator.runPipeline')}
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<SkipNextRoundedIcon />}
-            onClick={() => {
-              const next = Math.min(3, completedCount + 1);
-              setCompletedCount(next);
-              setSelectedStage(Math.min(2, next));
-            }}
-          >
-            {t('orchestrator.advanceStep')}
-          </Button>
-          <Button
-            variant="outlined"
-            color="inherit"
-            startIcon={<ReplayRoundedIcon />}
-            onClick={() => {
-              setCompletedCount(1);
-              setSelectedStage(1);
-            }}
-            sx={{ borderColor: 'border.subtle', color: 'text.secondary' }}
-          >
-            {t('orchestrator.reset')}
-          </Button>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
+          <Box>
+            <Typography variant="h5">{t('orchestrator.title')}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+              {t('orchestrator.subtitle')}
+            </Typography>
+          </Box>
+          <Stack direction="row" spacing={1}>
+            <Button
+              variant="contained"
+              startIcon={<PlayArrowRoundedIcon />}
+              disabled={!goal.trim() || isRunning}
+              onClick={() => void handleStartPipeline()}
+              data-testid="orchestrator-run-btn"
+            >
+              {t('orchestrator.runPipeline')}
+            </Button>
+            {isRunning && (
+              <Button
+                variant="outlined"
+                color="error"
+                startIcon={<StopRoundedIcon />}
+                onClick={() => void handleCancelPipeline()}
+                data-testid="orchestrator-stop-btn"
+              >
+                {t('orchestrator.stopPipeline')}
+              </Button>
+            )}
+          </Stack>
         </Stack>
+
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
+          <Box sx={{ minWidth: 280 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+              {t('orchestrator.templateLabel')}
+            </Typography>
+            <Select
+              size="small"
+              fullWidth
+              value={selectedTemplateId}
+              onChange={(e) => setSelectedTemplateId(e.target.value)}
+              data-testid="orchestrator-template-select"
+            >
+              {templates.map((tpl) => (
+                <MenuItem key={tpl.id} value={tpl.id}>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Typography variant="body2">{tpl.name}</Typography>
+                    <Chip
+                      size="small"
+                      label={
+                        tpl.mode === 'parallel'
+                          ? t('orchestrator.mode.parallel')
+                          : t('orchestrator.mode.sequential')
+                      }
+                      variant="outlined"
+                      sx={{ height: 20, fontSize: '0.68rem' }}
+                    />
+                  </Stack>
+                </MenuItem>
+              ))}
+            </Select>
+          </Box>
+
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+              {t('orchestrator.goalLabel')}
+            </Typography>
+            <TextField
+              size="small"
+              fullWidth
+              value={goal}
+              onChange={(e) => setGoal(e.target.value)}
+              placeholder={t('orchestrator.goalPlaceholder')}
+              inputProps={{ 'data-testid': 'orchestrator-goal-input' }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !isRunning && goal.trim()) {
+                  void handleStartPipeline();
+                }
+              }}
+            />
+          </Box>
+        </Stack>
+
+        {selectedTemplate && (
+          <Typography variant="caption" color="text.secondary">
+            {selectedTemplate.description}
+          </Typography>
+        )}
+
+        {errorMsg && (
+          <Alert severity="error" onClose={() => setErrorMsg(null)}>
+            {errorMsg}
+          </Alert>
+        )}
       </Paper>
 
+      {/* Live Pipeline Stage Graph */}
       <Paper sx={{ p: 2.5, border: 1, borderColor: 'border.subtle', flexShrink: 0 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-          <Typography
-            variant="caption"
-            sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
-          >
-            Pipeline: feature_verification_flow
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            3 stages · {completedCount}/3 completed
-          </Typography>
-        </Stack>
-
-        <Stack
-          direction={{ xs: 'column', lg: 'row' }}
-          spacing={1.5}
-          alignItems="stretch"
-        >
-          {STAGES.map((item, idx) => {
-            const st = getStageStatus(idx);
-            const selected = selectedStage === idx;
-            const statusColor =
-              st === 'completed'
-                ? theme.palette.status.active
-                : st === 'running'
-                  ? theme.palette.status.warning
-                  : theme.palette.status.idle;
-
-            return (
-              <Stack
-                key={item.code}
-                direction={{ xs: 'column', lg: 'row' }}
-                alignItems="center"
-                spacing={1.5}
-                sx={{ flex: 1 }}
-              >
-                <ButtonBase
-                  onClick={() => setSelectedStage(idx)}
-                  sx={{
-                    width: '100%',
-                    height: '100%',
-                    p: 2,
-                    textAlign: 'left',
-                    borderRadius: `${theme.custom.radii.panel}px`,
-                    bgcolor: selected
-                      ? alpha(theme.palette.primary.main, 0.1)
-                      : 'surface.elevated',
-                    border: 1,
-                    borderColor: selected ? 'primary.main' : 'border.subtle',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'stretch',
-                    gap: 1.25
-                  }}
+        {activeRun ? (
+          <>
+            <Stack
+              direction="row"
+              justifyContent="space-between"
+              alignItems="center"
+              sx={{ mb: 2 }}
+              flexWrap="wrap"
+              gap={1}
+            >
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Typography
+                  variant="caption"
+                  sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
                 >
-                  <Stack direction="row" justifyContent="space-between" alignItems="center">
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Box
-                        sx={{
-                          p: 0.75,
-                          borderRadius: `${theme.custom.radii.sm}px`,
-                          bgcolor: alpha(theme.palette.primary.main, 0.14),
-                          color: 'primary.light',
-                          display: 'flex'
-                        }}
+                  {activeRun.templateName} · {activeRun.id}
+                </Typography>
+                <Chip
+                  size="small"
+                  label={statusLabel(activeRun.status)}
+                  color={getStatusColor(activeRun.status)}
+                  variant={activeRun.status === 'running' ? 'filled' : 'outlined'}
+                  sx={{ height: 22 }}
+                />
+              </Stack>
+              <Typography
+                variant="caption"
+                sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
+              >
+                {completedStages}/{activeRun.stages.length} · {activeRun.totalTokens.toLocaleString()} tok
+              </Typography>
+            </Stack>
+
+            <Stack
+              direction={{ xs: 'column', md: 'row' }}
+              spacing={1.5}
+              alignItems="stretch"
+              sx={{ overflowX: 'auto', pb: 0.5 }}
+            >
+              {activeRun.stages.map((stage, idx) => {
+                const isSelected = selectedStage?.id === stage.id;
+                const accentColor =
+                  stage.status === 'completed'
+                    ? theme.palette.success.main
+                    : stage.status === 'running'
+                      ? theme.palette.primary.main
+                      : stage.status === 'failed'
+                        ? theme.palette.error.main
+                        : stage.status === 'cancelled'
+                          ? theme.palette.warning.main
+                          : theme.palette.border.subtle;
+
+                return (
+                  <Stack
+                    key={stage.id}
+                    direction={{ xs: 'column', md: 'row' }}
+                    alignItems="center"
+                    spacing={1.25}
+                    sx={{ flex: 1, minWidth: 230 }}
+                  >
+                    <ButtonBase
+                      onClick={() => setSelectedStageId(stage.id)}
+                      data-testid={`orchestrator-stage-card-${stage.id}`}
+                      sx={{
+                        width: '100%',
+                        height: '100%',
+                        textAlign: 'left',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'stretch',
+                        p: 2,
+                        borderRadius: '10px',
+                        border: 1,
+                        borderColor: isSelected ? accentColor : 'border.subtle',
+                        bgcolor: isSelected
+                          ? alpha(theme.palette.primary.main, 0.08)
+                          : 'background.default',
+                        transition: 'border-color 0.15s ease, background-color 0.15s ease'
+                      }}
+                    >
+                      <Stack direction="row" justifyContent="space-between" alignItems="center">
+                        <Stack direction="row" spacing={0.75} alignItems="center">
+                          <Box sx={{ color: accentColor, display: 'flex' }}>
+                            {getAgentIcon(stage.agentId)}
+                          </Box>
+                          <Typography
+                            variant="caption"
+                            sx={{
+                              fontFamily: theme.custom.fontMono,
+                              color: 'text.secondary',
+                              textTransform: 'uppercase'
+                            }}
+                          >
+                            STAGE 0{idx + 1} · {stage.agentId}
+                          </Typography>
+                        </Stack>
+                        {stage.status === 'running' ? (
+                          <CircularProgress size={14} color="primary" />
+                        ) : stage.status === 'completed' ? (
+                          <CheckCircleOutlineIcon sx={{ fontSize: 16, color: 'success.main' }} />
+                        ) : stage.status === 'failed' ? (
+                          <ErrorOutlineIcon sx={{ fontSize: 16, color: 'error.main' }} />
+                        ) : stage.status === 'cancelled' ? (
+                          <CancelOutlinedIcon sx={{ fontSize: 16, color: 'warning.main' }} />
+                        ) : (
+                          <ScheduleOutlinedIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
+                        )}
+                      </Stack>
+
+                      <Typography variant="subtitle2" sx={{ mt: 1, fontWeight: 600 }}>
+                        {stage.title}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ mt: 0.25, flex: 1 }}>
+                        {stage.description}
+                      </Typography>
+
+                      <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 1.5 }} flexWrap="wrap">
+                        <Chip
+                          size="small"
+                          label={statusLabel(stage.status)}
+                          color={getStatusColor(stage.status)}
+                          variant="outlined"
+                          sx={{ height: 20, fontSize: '0.7rem' }}
+                        />
+                        {stage.dependsOn.length > 0 && (
+                          <Typography
+                            variant="caption"
+                            sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
+                          >
+                            ← {stage.dependsOn.join(', ')}
+                          </Typography>
+                        )}
+                      </Stack>
+
+                      <Stack
+                        direction="row"
+                        justifyContent="space-between"
+                        alignItems="center"
+                        sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: 'border.subtle' }}
                       >
-                        {item.icon}
-                      </Box>
-                      <Box>
+                        <Typography
+                          variant="caption"
+                          sx={{ fontFamily: theme.custom.fontMono, color: 'primary.main' }}
+                        >
+                          {stage.outputArtifactName}
+                        </Typography>
                         <Typography
                           variant="caption"
                           sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
                         >
-                          {item.code}
+                          {stage.durationMs !== undefined ? `${(stage.durationMs / 1000).toFixed(1)}s` : '—'} ·{' '}
+                          {stage.tokensUsed} tok
                         </Typography>
-                        <Typography variant="subtitle2">{item.agent}</Typography>
-                      </Box>
-                    </Stack>
+                      </Stack>
+                    </ButtonBase>
 
-                    <Stack direction="row" spacing={0.5} alignItems="center">
-                      {st === 'completed' && (
-                        <CheckCircleOutlineIcon sx={{ fontSize: 15, color: statusColor }} />
-                      )}
-                      <Typography variant="caption" fontWeight={600} sx={{ color: statusColor }}>
-                        {st === 'completed'
-                          ? t('status.completed')
-                          : st === 'running'
-                            ? t('status.running')
-                            : t('status.queued')}
-                      </Typography>
-                    </Stack>
+                    {idx < activeRun.stages.length - 1 && (
+                      <ArrowForwardRoundedIcon
+                        sx={{
+                          fontSize: 18,
+                          color: 'text.disabled',
+                          display: { xs: 'none', md: 'block' },
+                          flexShrink: 0
+                        }}
+                      />
+                    )}
                   </Stack>
+                );
+              })}
+            </Stack>
+          </>
+        ) : (
+          <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
+            {t('orchestrator.noRuns')}
+          </Typography>
+        )}
+      </Paper>
 
-                  <Typography variant="caption" color="text.secondary">
-                    {item.desc}
-                  </Typography>
-
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography
-                      variant="caption"
-                      sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
-                    >
-                      {item.model}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
-                    >
-                      {item.metrics}
-                    </Typography>
+      {/* Lower Split: Run History + Artifact Handoff Inspector */}
+      <Stack
+        direction={{ xs: 'column', lg: 'row' }}
+        spacing={`${theme.custom.layout.panelGap}px`}
+        sx={{ flex: 1, minHeight: 300 }}
+      >
+        {/* Run History */}
+        <Paper
+          sx={{
+            width: { xs: '100%', lg: 300 },
+            p: 2,
+            border: 1,
+            borderColor: 'border.subtle',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+            flexShrink: 0,
+            maxHeight: 460,
+            overflow: 'auto'
+          }}
+        >
+          <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+            {t('orchestrator.history')} ({runs.length})
+          </Typography>
+          {runs.length === 0 ? (
+            <Typography variant="caption" color="text.secondary">
+              {t('orchestrator.noRuns')}
+            </Typography>
+          ) : (
+            runs.map((run) => {
+              const selected = activeRun?.id === run.id;
+              return (
+                <Paper
+                  key={run.id}
+                  variant="outlined"
+                  onClick={() => {
+                    setActiveRunId(run.id);
+                    setSelectedStageId(run.stages[0]?.id ?? null);
+                  }}
+                  data-testid={`orchestrator-history-item-${run.id}`}
+                  sx={{
+                    p: 1.25,
+                    cursor: 'pointer',
+                    borderColor: selected ? 'primary.main' : 'border.subtle',
+                    bgcolor: selected ? alpha(theme.palette.primary.main, 0.08) : 'background.default'
+                  }}
+                >
+                  <Stack direction="row" justifyContent="space-between" alignItems="center">
+                    <Chip
+                      size="small"
+                      label={statusLabel(run.status)}
+                      color={getStatusColor(run.status)}
+                      variant="outlined"
+                      sx={{ height: 20, fontSize: '0.68rem' }}
+                    />
+                    <Tooltip title={t('orchestrator.deleteRun')}>
+                      <IconButton
+                        size="small"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleDeleteRun(run.id);
+                        }}
+                      >
+                        <DeleteOutlineIcon sx={{ fontSize: 15 }} />
+                      </IconButton>
+                    </Tooltip>
                   </Stack>
-
-                  <Box
+                  <Typography
+                    variant="body2"
                     sx={{
-                      px: 1.25,
-                      py: 0.75,
-                      borderRadius: `${theme.custom.radii.sm}px`,
-                      bgcolor: 'background.default',
-                      border: 1,
-                      borderColor: 'border.subtle',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      fontFamily: theme.custom.fontMono,
-                      fontSize: '0.73rem'
+                      mt: 0.5,
+                      fontWeight: 500,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
                     }}
                   >
-                    <span>{item.inputArtifact}</span>
-                    <span style={{ color: theme.palette.primary.light }}>→</span>
-                    <span style={{ color: theme.palette.primary.light }}>
-                      {item.outputArtifact}
-                    </span>
-                  </Box>
-                </ButtonBase>
+                    {run.goal}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
+                  >
+                    {run.templateId} · {run.totalTokens} tok
+                  </Typography>
+                </Paper>
+              );
+            })
+          )}
+        </Paper>
 
-                {idx < STAGES.length - 1 && (
-                  <Stack alignItems="center" sx={{ flexShrink: 0, color: 'primary.main' }}>
-                    <ArrowForwardRoundedIcon fontSize="small" />
-                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
-                      {t('orchestrator.handoff')}
-                    </Typography>
-                  </Stack>
-                )}
-              </Stack>
-            );
-          })}
-        </Stack>
-      </Paper>
-
-      <Paper
-        sx={{
-          flex: 1,
-          minHeight: 220,
-          border: 1,
-          borderColor: 'border.subtle',
-          display: 'grid',
-          gridTemplateColumns: { xs: '1fr', lg: '360px 1fr' },
-          overflow: 'hidden'
-        }}
-      >
-        <Box sx={{ p: 2, borderRight: { lg: 1 }, borderColor: 'border.subtle' }}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-            <Typography variant="subtitle1">{t('orchestrator.handoffPreview')}</Typography>
-            <Typography variant="caption" sx={{ color: 'primary.light', fontWeight: 600 }}>
-              {stage.code}
-            </Typography>
-          </Stack>
-
-          <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-            <Box
-              sx={{
-                flex: 1,
-                p: 1.25,
-                borderRadius: `${theme.custom.radii.md}px`,
-                bgcolor: 'surface.elevated',
-                border: 1,
-                borderColor: 'border.subtle'
-              }}
-            >
-              <Typography variant="caption" color="text.secondary" display="block">
-                {t('orchestrator.inputArtifact')}
-              </Typography>
-              <Typography variant="caption" sx={{ fontFamily: theme.custom.fontMono }}>
-                {stage.inputArtifact}
-              </Typography>
-            </Box>
-            <Box
-              sx={{
-                flex: 1,
-                p: 1.25,
-                borderRadius: `${theme.custom.radii.md}px`,
-                bgcolor: 'surface.elevated',
-                border: 1,
-                borderColor: 'border.subtle'
-              }}
-            >
-              <Typography variant="caption" color="text.secondary" display="block">
-                {t('orchestrator.outputArtifact')}
-              </Typography>
-              <Typography
-                variant="caption"
-                sx={{ fontFamily: theme.custom.fontMono, color: 'primary.light' }}
-              >
-                {stage.outputArtifact}
-              </Typography>
-            </Box>
-          </Stack>
-
-          <Typography variant="caption" color="text.secondary" fontWeight={600} display="block" sx={{ mb: 1 }}>
-            {t('orchestrator.traceNotes')}
-          </Typography>
-          <Stack spacing={0.75}>
-            {stage.traceNotes.map((note) => (
-              <Typography
-                key={note}
-                variant="caption"
-                sx={{ fontFamily: theme.custom.fontMono, color: 'text.primary' }}
-              >
-                {note}
-              </Typography>
-            ))}
-          </Stack>
-        </Box>
-
-        <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-          <Box
-            sx={{
-              px: 2,
-              py: 1,
-              borderBottom: 1,
-              borderColor: 'border.subtle',
-              display: 'flex',
-              justifyContent: 'space-between',
-              bgcolor: alpha(theme.palette.surface.elevated, 0.5)
-            }}
+        {/* Artifact Handoff Inspector */}
+        <Paper
+          data-testid="orchestrator-artifact-inspector"
+          sx={{
+            flex: 1,
+            p: 2.5,
+            border: 1,
+            borderColor: 'border.subtle',
+            display: 'flex',
+            flexDirection: 'column',
+            minWidth: 0
+          }}
+        >
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            sx={{ mb: 1.5 }}
+            flexWrap="wrap"
+            gap={1}
           >
-            <Typography variant="caption" sx={{ fontFamily: theme.custom.fontMono }}>
-              {stage.outputArtifact}
-            </Typography>
-            <Typography
-              variant="caption"
-              sx={{ fontFamily: theme.custom.fontMono, color: 'text.secondary' }}
-            >
-              application/json · schema v1
-            </Typography>
-          </Box>
+            <Box>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                {t('orchestrator.handoffPreview')}
+                {selectedStage ? ` · ${selectedStage.title}` : ''}
+              </Typography>
+              {selectedStage && (
+                <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }} flexWrap="wrap">
+                  <Chip
+                    size="small"
+                    label={`${t('orchestrator.inputArtifact')}: ${
+                      selectedStage.inputArtifacts.length > 0
+                        ? selectedStage.inputArtifacts.join(', ')
+                        : 'goal'
+                    }`}
+                    variant="outlined"
+                    sx={{ fontFamily: theme.custom.fontMono, fontSize: '0.72rem' }}
+                  />
+                  <Chip
+                    size="small"
+                    color="primary"
+                    label={`${t('orchestrator.outputArtifact')}: ${selectedStage.outputArtifactName}`}
+                    variant="outlined"
+                    sx={{ fontFamily: theme.custom.fontMono, fontSize: '0.72rem' }}
+                  />
+                  <Typography variant="caption" color="text.secondary">
+                    {t('orchestrator.attempts')}: {selectedStage.attempts}
+                  </Typography>
+                </Stack>
+              )}
+            </Box>
+
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Tabs
+                value={inspectorTab}
+                onChange={(_e, val: 'markdown' | 'json') => setInspectorTab(val)}
+                sx={{ minHeight: 34 }}
+              >
+                <Tab
+                  value="markdown"
+                  label={t('orchestrator.tabMarkdown')}
+                  sx={{ minHeight: 34, py: 0.5 }}
+                />
+                <Tab
+                  value="json"
+                  label={t('orchestrator.tabJson')}
+                  sx={{ minHeight: 34, py: 0.5 }}
+                />
+              </Tabs>
+              {selectedStage?.outputContent && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<ContentCopyOutlinedIcon sx={{ fontSize: 15 }} />}
+                  onClick={() => void handleCopyArtifact()}
+                >
+                  {copied ? t('orchestrator.copied') : t('orchestrator.copyArtifact')}
+                </Button>
+              )}
+            </Stack>
+          </Stack>
+
+          {selectedStage?.error && (
+            <Alert severity="error" sx={{ mb: 1.5 }}>
+              {selectedStage.error}
+            </Alert>
+          )}
+
           <Box
-            component="pre"
             sx={{
-              m: 0,
-              p: 2,
               flex: 1,
+              minHeight: 200,
+              maxHeight: 380,
               overflow: 'auto',
-              fontFamily: theme.custom.fontMono,
-              fontSize: '0.78rem',
-              color: 'primary.light',
-              bgcolor: 'background.default'
+              p: 2,
+              borderRadius: '8px',
+              bgcolor: 'background.default',
+              border: 1,
+              borderColor: 'border.subtle'
             }}
           >
-            {stage.payload}
+            {!selectedStage ? (
+              <Typography variant="body2" color="text.secondary">
+                {t('orchestrator.noRuns')}
+              </Typography>
+            ) : inspectorTab === 'markdown' ? (
+              selectedStage.outputContent ? (
+                <MarkdownViewer content={selectedStage.outputContent} />
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  {t('orchestrator.noOutputYet')}
+                </Typography>
+              )
+            ) : (
+              <Box
+                component="pre"
+                sx={{
+                  m: 0,
+                  fontFamily: theme.custom.fontMono,
+                  fontSize: '0.8rem',
+                  color: 'text.primary',
+                  whiteSpace: 'pre-wrap'
+                }}
+              >
+                {JSON.stringify(
+                  selectedStage.artifactMeta ?? {
+                    stageId: selectedStage.id,
+                    agentId: selectedStage.agentId,
+                    status: selectedStage.status,
+                    dependsOn: selectedStage.dependsOn,
+                    outputArtifactName: selectedStage.outputArtifactName,
+                    attempts: selectedStage.attempts,
+                    tokensUsed: selectedStage.tokensUsed
+                  },
+                  null,
+                  2
+                )}
+              </Box>
+            )}
           </Box>
-        </Box>
-      </Paper>
+        </Paper>
+      </Stack>
     </Box>
   );
 }
