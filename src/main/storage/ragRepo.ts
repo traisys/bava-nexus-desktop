@@ -91,47 +91,69 @@ export class RagRepository {
     sizeBytes: number,
     chunks: Array<{ content: string; terms: Record<string, number> }>
   ): RagDocument {
-    const docId = crypto.randomUUID();
-    const indexedAt = new Date().toISOString();
+    return this.db.transaction(() => {
+      const docId = crypto.randomUUID();
+      const indexedAt = new Date().toISOString();
 
-    this.db.run(
-      `INSERT INTO rag_documents (id, collection_id, file_name, source_path, size_bytes, chunk_count, indexed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [docId, collectionId, fileName, sourcePath, sizeBytes, chunks.length, indexedAt]
-    );
-
-    chunks.forEach((chunk, index) => {
       this.db.run(
-        `INSERT INTO rag_chunks (id, document_id, collection_id, file_name, chunk_index, content, terms_json)
+        `INSERT INTO rag_documents (id, collection_id, file_name, source_path, size_bytes, chunk_count, indexed_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [
-          crypto.randomUUID(),
-          docId,
-          collectionId,
-          fileName,
-          index,
-          chunk.content,
-          JSON.stringify(chunk.terms)
-        ]
+        [docId, collectionId, fileName, sourcePath, sizeBytes, chunks.length, indexedAt]
       );
+
+      chunks.forEach((chunk, index) => {
+        this.db.run(
+          `INSERT INTO rag_chunks (id, document_id, collection_id, file_name, chunk_index, content, terms_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [
+            crypto.randomUUID(),
+            docId,
+            collectionId,
+            fileName,
+            index,
+            chunk.content,
+            JSON.stringify(chunk.terms)
+          ]
+        );
+      });
+
+      this.db.run('UPDATE rag_collections SET updated_at = ? WHERE id = ?', [
+        indexedAt,
+        collectionId
+      ]);
+
+      return {
+        id: docId,
+        collectionId,
+        fileName,
+        sourcePath,
+        sizeBytes,
+        chunkCount: chunks.length,
+        indexedAt
+      };
     });
+  }
 
-    this.db.run('UPDATE rag_collections SET updated_at = ? WHERE id = ?', [indexedAt, collectionId]);
-
-    return {
-      id: docId,
-      collectionId,
-      fileName,
-      sourcePath,
-      sizeBytes,
-      chunkCount: chunks.length,
-      indexedAt
-    };
+  replaceDocumentWithChunks(
+    oldDocumentId: string,
+    collectionId: string,
+    fileName: string,
+    sourcePath: string,
+    sizeBytes: number,
+    chunks: Array<{ content: string; terms: Record<string, number> }>
+  ): RagDocument {
+    return this.db.transaction(() => {
+      this.db.run('DELETE FROM rag_chunks WHERE document_id = ?', [oldDocumentId]);
+      this.db.run('DELETE FROM rag_documents WHERE id = ?', [oldDocumentId]);
+      return this.saveDocumentWithChunks(collectionId, fileName, sourcePath, sizeBytes, chunks);
+    });
   }
 
   deleteDocument(documentId: string): void {
-    this.db.run('DELETE FROM rag_chunks WHERE document_id = ?', [documentId]);
-    this.db.run('DELETE FROM rag_documents WHERE id = ?', [documentId]);
+    this.db.transaction(() => {
+      this.db.run('DELETE FROM rag_chunks WHERE document_id = ?', [documentId]);
+      this.db.run('DELETE FROM rag_documents WHERE id = ?', [documentId]);
+    });
   }
 
   listChunks(collectionId?: string): StoredRagChunk[] {

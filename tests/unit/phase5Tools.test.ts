@@ -258,4 +258,35 @@ describe('Phase 5 — Tool System, WorkspaceWriteLock, 3-tier PermissionMode & G
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('terminates a running run_shell process promptly when AbortSignal fires', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bavanexus-p5-abort-'));
+    try {
+      const wm = new WorkspaceManager(tmpDir);
+      wm.ensureIsolatedWorkspace('coding');
+      const tools = new ToolSystem(wm);
+
+      const controller = new AbortController();
+      const longCmd = process.platform === 'win32' ? 'Start-Sleep -Seconds 10' : 'sleep 10';
+      const startedAt = Date.now();
+
+      const timer = setTimeout(() => controller.abort(), 200);
+      try {
+        const res = await tools.execute(
+          'run_shell',
+          { agentId: 'coding', sandboxMode: false, signal: controller.signal },
+          { command: longCmd }
+        );
+        const elapsedMs = Date.now() - startedAt;
+
+        expect(res.ok).toBe(false);
+        expect(res.summary).toContain('Aborted');
+        expect(elapsedMs).toBeLessThan(5000);
+      } finally {
+        clearTimeout(timer);
+      }
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

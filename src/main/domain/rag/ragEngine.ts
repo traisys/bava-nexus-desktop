@@ -76,14 +76,20 @@ export function chunkDocumentText(text: string, chunkSize = 600, overlap = 100):
 function extractReadableTextFromBuffer(filePath: string, buf: Buffer): string {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === '.pdf') {
-    // Lightweight printable-text extraction for uncompressed PDF text runs (no Python/native deps)
     const raw = buf.toString('latin1');
     const matches = raw.match(/\(([^()]{4,240})\)/g) ?? [];
     const cleaned = matches
       .map((m) => m.slice(1, -1).replace(/\\[nrt]/g, ' ').replace(/[^\x20-\x7E]/g, ' '))
       .join('\n')
+      .replace(/\s+/g, ' ')
       .trim();
-    return cleaned.length > 40 ? cleaned : raw.replace(/[^\x20-\x7E\n]/g, ' ').slice(0, 60_000);
+    const readableTokens = tokenizeText(cleaned);
+    if (cleaned.length < 30 || readableTokens.length < 4) {
+      throw new Error(
+        `Unable to extract readable text from PDF "${path.basename(filePath)}". Compressed or scanned PDFs require exporting to .txt/.md first.`
+      );
+    }
+    return cleaned;
   }
   return buf.toString('utf-8');
 }
@@ -173,18 +179,50 @@ export class RagEngine {
     );
   }
 
-  ingestFile(collectionId: string, filePath: string): RagDocument {
-    const resolved = path.resolve(filePath);
-    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+  private prepareFilePayload(filePath: string): {
+    fileName: string;
+    resolvedPath: string;
+    sizeBytes: number;
+    chunks: Array<{ content: string; terms: Record<string, number> }>;
+  } {
+    const resolvedPath = path.resolve(filePath);
+    if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
       throw new Error(`Document not found: ${filePath}`);
     }
-    const stat = fs.statSync(resolved);
+    const stat = fs.statSync(resolvedPath);
     if (stat.size > MAX_INGEST_BYTES) {
-      throw new Error(`File exceeds 2 MB local RAG limit: ${path.basename(resolved)}`);
+      throw new Error(`File exceeds 2 MB local RAG limit: ${path.basename(resolvedPath)}`);
     }
-    const buf = fs.readFileSync(resolved);
-    const text = extractReadableTextFromBuffer(resolved, buf);
-    return this.ingestText(collectionId, path.basename(resolved), text, resolved);
+    const buf = fs.readFileSync(resolvedPath);
+    const text = extractReadableTextFromBuffer(resolvedPath, buf);
+    const rawChunks = chunkDocumentText(text);
+    if (rawChunks.length === 0) {
+      throw new Error(`Document "${path.basename(resolvedPath)}" contains no indexable text.`);
+    }
+    return {
+      fileName: path.basename(resolvedPath),
+      resolvedPath,
+      sizeBytes: Buffer.byteLength(text, 'utf-8'),
+      chunks: rawChunks.map((chunk) => ({
+        content: chunk,
+        terms: computeTermFrequency(chunk)
+      }))
+    };
+  }
+
+  ingestFile(collectionId: string, filePath: string): RagDocument {
+    const col = this.repo.getCollection(collectionId);
+    if (!col) {
+      throw new Error(`RAG collection not found: ${collectionId}`);
+    }
+    const prepared = this.prepareFilePayload(filePath);
+    return this.repo.saveDocumentWithChunks(
+      collectionId,
+      prepared.fileName,
+      prepared.resolvedPath,
+      prepared.sizeBytes,
+      prepared.chunks
+    );
   }
 
   reindexCollection(collectionId: string): RagCollection {
@@ -194,9 +232,25 @@ export class RagEngine {
     }
     const docs = this.repo.listDocuments(collectionId);
     for (const doc of docs) {
-      if (doc.sourcePath && !doc.sourcePath.startsWith('builtin://') && fs.existsSync(doc.sourcePath)) {
-        this.repo.deleteDocument(doc.id);
-        this.ingestFile(collectionId, doc.sourcePath);
+      if (
+        doc.sourcePath &&
+        !doc.sourcePath.startsWith('builtin://') &&
+        fs.existsSync(doc.sourcePath)
+      ) {
+        try {
+          // Prepare new chunks first; only replace old document atomically if parsing succeeds
+          const prepared = this.prepareFilePayload(doc.sourcePath);
+          this.repo.replaceDocumentWithChunks(
+            doc.id,
+            collectionId,
+            prepared.fileName,
+            prepared.resolvedPath,
+            prepared.sizeBytes,
+            prepared.chunks
+          );
+        } catch {
+          // Preserve existing indexed document when re-reading or parsing fails
+        }
       }
     }
     return this.repo.getCollection(collectionId) ?? col;

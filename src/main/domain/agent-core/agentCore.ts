@@ -396,7 +396,7 @@ export class AgentCore {
           const result = await this.withTimeout(
             this.toolSystem.execute(
               toolName,
-              { agentId: this.config.id, sandboxMode: isSandboxMode },
+              { agentId: this.config.id, sandboxMode: isSandboxMode, signal },
               args
             ),
             toolDeadlineMs,

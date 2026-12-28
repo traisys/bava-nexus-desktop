@@ -1,15 +1,110 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
+import { execFile, spawn } from 'child_process';
 import type { ToolRiskTier } from '@shared/agentTypes';
 import type { RagEngine } from '../rag/ragEngine';
 import { redactSecrets } from '../security/sandboxGuard';
 import { WorkspaceManager } from '../workspace/workspaceManager';
 
-const execFileAsync = promisify(execFile);
+const MAX_SHELL_OUTPUT_BYTES = 512 * 1024;
+const DEFAULT_SHELL_TIMEOUT_MS = 30_000;
+
+function killProcessTree(pid: number | undefined): void {
+  if (!pid) return;
+  if (process.platform === 'win32') {
+    execFile('taskkill', ['/PID', String(pid), '/T', '/F'], () => {
+      // Best-effort process tree termination on Windows
+    });
+  } else {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // Process may have already exited
+    }
+  }
+}
+
+function runCommandWithAbort(
+  bin: string,
+  args: string[],
+  cwd: string,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<{ ok: boolean; stdout: string; stderr: string; aborted: boolean; timedOut: boolean }> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve({ ok: false, stdout: '', stderr: 'Aborted before start', aborted: true, timedOut: false });
+      return;
+    }
+
+    const child = spawn(bin, args, { cwd, windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    let aborted = false;
+    let timedOut = false;
+    let forceFinishTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const finish = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (forceFinishTimer) {
+        clearTimeout(forceFinishTimer);
+        forceFinishTimer = null;
+      }
+      if (signal) {
+        signal.removeEventListener('abort', onAbort);
+      }
+      resolve({ ok, stdout, stderr, aborted, timedOut });
+    };
+
+    const terminateAndWait = (): void => {
+      killProcessTree(child.pid);
+      if (!forceFinishTimer) {
+        forceFinishTimer = setTimeout(() => finish(false), 2000);
+      }
+    };
+
+    const onAbort = (): void => {
+      aborted = true;
+      terminateAndWait();
+    };
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      terminateAndWait();
+    }, timeoutMs);
+
+    if (signal) {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    child.stdout?.on('data', (chunk: Buffer) => {
+      if (stdout.length < MAX_SHELL_OUTPUT_BYTES) {
+        stdout += chunk.toString('utf8');
+      }
+    });
+
+    child.stderr?.on('data', (chunk: Buffer) => {
+      if (stderr.length < MAX_SHELL_OUTPUT_BYTES) {
+        stderr += chunk.toString('utf8');
+      }
+    });
+
+    child.on('error', (err) => {
+      stderr += err.message;
+      finish(false);
+    });
+
+    child.on('close', (code) => {
+      finish(code === 0 && !aborted && !timedOut);
+    });
+  });
+}
 
 export interface ToolExecutionContext {
   agentId: string;
   sandboxMode: boolean;
+  signal?: AbortSignal;
 }
 
 export interface ToolExecutionResult {
@@ -229,26 +324,34 @@ export class ToolSystem {
             process.platform === 'win32'
               ? ['-NoProfile', '-NonInteractive', '-Command', `${utf8Prefix}${command}`]
               : ['-c', command];
-          const { stdout, stderr } = await execFileAsync(shellBin, shellArgs, {
+          const run = await runCommandWithAbort(
+            shellBin,
+            shellArgs,
             cwd,
-            timeout: 30_000,
-            maxBuffer: 512 * 1024
-          });
-          const combined = [stdout.trim(), stderr.trim()].filter(Boolean).join('\n');
+            DEFAULT_SHELL_TIMEOUT_MS,
+            ctx.signal
+          );
+          if (run.aborted) {
+            return {
+              ok: false,
+              summary: `Aborted command: "${command}"`,
+              output: `PS ${cwd}> ${command}\n[Aborted by operator Stop / Kill]`
+            };
+          }
+          if (run.timedOut) {
+            return {
+              ok: false,
+              summary: `Timed out command: "${command}"`,
+              output: `PS ${cwd}> ${command}\n[Command timed out after ${DEFAULT_SHELL_TIMEOUT_MS}ms]`
+            };
+          }
+          const combined = [run.stdout.trim(), run.stderr.trim()].filter(Boolean).join('\n');
           return {
-            ok: true,
-            summary: `Executed "${command}" in ${cwd}`,
-            output: combined ? `PS ${cwd}> ${command}\n${combined}` : `PS ${cwd}> ${command}\n(completed with no output)`
-          };
-        } catch (err) {
-          const e = err as { stdout?: string; stderr?: string; message?: string };
-          const combined = [e.stdout?.trim(), e.stderr?.trim(), e.message?.trim()]
-            .filter(Boolean)
-            .join('\n');
-          return {
-            ok: false,
-            summary: `Command failed: "${command}"`,
-            output: `PS ${cwd}> ${command}\n${combined || 'Command exited with non-zero status.'}`
+            ok: run.ok,
+            summary: run.ok ? `Executed "${command}" in ${cwd}` : `Command failed: "${command}"`,
+            output: combined
+              ? `PS ${cwd}> ${command}\n${combined}`
+              : `PS ${cwd}> ${command}\n(completed with no output)`
           };
         } finally {
           this.workspaceManager.releaseWriteLock(ctx.agentId);

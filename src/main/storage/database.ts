@@ -22,6 +22,7 @@ function getSqlModule(): Promise<SqlJsStatic> {
 export class BavaDatabase {
   private db: Database;
   private readonly filePath: string | null;
+  private transactionDepth = 0;
 
   private constructor(db: Database, filePath: string | null) {
     this.db = db;
@@ -138,7 +139,36 @@ export class BavaDatabase {
 
   run(sql: string, params: Array<string | number | null> = []): void {
     this.db.run(sql, params);
-    this.persist();
+    if (this.transactionDepth === 0) {
+      this.persist();
+    }
+  }
+
+  transaction<T>(fn: () => T): T {
+    const isOutermost = this.transactionDepth === 0;
+    if (isOutermost) {
+      this.db.run('BEGIN TRANSACTION');
+    }
+    this.transactionDepth += 1;
+    try {
+      const result = fn();
+      this.transactionDepth -= 1;
+      if (isOutermost) {
+        this.db.run('COMMIT');
+        this.persist();
+      }
+      return result;
+    } catch (err) {
+      this.transactionDepth -= 1;
+      if (isOutermost) {
+        try {
+          this.db.run('ROLLBACK');
+        } catch {
+          // Ignore rollback error if no active transaction
+        }
+      }
+      throw err;
+    }
   }
 
   persist(): void {
@@ -150,7 +180,9 @@ export class BavaDatabase {
       fs.mkdirSync(dir, { recursive: true });
     }
     const data = this.db.export();
-    fs.writeFileSync(this.filePath, Buffer.from(data));
+    const tmpPath = `${this.filePath}.tmp`;
+    fs.writeFileSync(tmpPath, Buffer.from(data));
+    fs.renameSync(tmpPath, this.filePath);
   }
 
   close(): void {
